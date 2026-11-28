@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { useHostedSession } from "@/components/HostedBoundary";
+import { readSavedDesign, savedDesignLabel, watchSavedDesign } from "@/lib/saved-design-resume";
 import { focusLocalStorage } from "@/lib/browser-storage";
 import {
   LibraryChangedError,
@@ -31,6 +33,12 @@ export function archiveStudioDraft(state: State, lastEntry?: LibraryEntry | null
 export function useStudioDraft() {
   const [state, renderState] = useState(EMPTY);
   const [issue, setIssue] = useState("");
+  const [confirmation, setConfirmation] = useState<{
+    draft: State;
+    title: string;
+    detail: string;
+  } | null>(null);
+  const session = useHostedSession();
   const latest = useRef(EMPTY);
   const baseline = useRef<string | null | undefined>(undefined);
   const archived = useRef<State | null>(null);
@@ -68,6 +76,8 @@ export function useStudioDraft() {
     try {
       lastEntry.current = archiveStudioDraft(draft, lastEntry.current);
       archived.current = draft;
+      const entry = lastEntry.current;
+      setConfirmation(entry ? { draft, ...savedDesignLabel(entry, draft) } : null);
       setIssue("");
       return true;
     } catch (error) {
@@ -84,5 +94,20 @@ export function useStudioDraft() {
   useEffect(() => {
     flush();
   }, [state, flush]);
-  return { state, setState, restoreState, flush, issue };
+  useEffect(() => {
+    const refresh = () => {
+      const draft = archived.current;
+      if (!draft?.libraryId || draft !== latest.current) return;
+      const saved = readSavedDesign();
+      setConfirmation(
+        saved && saved.raw === baseline.current
+          ? { draft, title: saved.title, detail: saved.detail }
+          : null,
+      );
+    };
+    refresh();
+    return watchSavedDesign(refresh);
+  }, [session]);
+  const saved = !issue && confirmation?.draft === state ? confirmation : null;
+  return { state, setState, restoreState, flush, issue, saved };
 }

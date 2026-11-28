@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Score the price pilot · Focus</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font:
+          100%/1.5 system-ui,
+          sans-serif;
+        color: #172d38;
+        background: #f1f6f8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(56rem, 100%);
+        margin-inline: auto;
+        padding: clamp(1rem, 4vw, 3rem);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 0.8rem;
+      }
+      h1 {
+        font-size: clamp(2rem, 4.5vw, 3.3rem);
+        line-height: 1.1;
+        letter-spacing: -0.035em;
+      }
+      header {
+        border-top: 0.3rem solid #136158;
+        padding: 1.4rem 0 0.8rem;
+      }
+      header p {
+        max-width: 60ch;
+      }
+      .picker {
+        margin-block: 0.6rem 1.5rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        background: #fff;
+        border: 1px solid #94aab2;
+      }
+      label {
+        display: block;
+        margin-bottom: 0.45rem;
+        font-weight: 700;
+      }
+      input,
+      button {
+        font: inherit;
+        color: inherit;
+        max-width: 100%;
+      }
+      input::file-selector-button,
+      button {
+        background: #154e49;
+        color: white;
+        border: 0;
+        border-radius: 0.35rem;
+        min-height: 2.75rem;
+        padding-inline: 1rem;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 0.2rem solid #234da0;
+        outline-offset: 0.18rem;
+      }
+      .result-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+        gap: 1rem;
+        margin-block: 1rem;
+      }
+      article {
+        background: #fff;
+        padding: 1.1rem;
+        border: 1px solid #94aab2;
+        border-radius: 0.5rem;
+        overflow-wrap: anywhere;
+      }
+      article p {
+        color: #154e49;
+        font-weight: 650;
+      }
+      dl {
+        margin: 0.4rem 0 0;
+      }
+      dl div {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.6rem;
+        padding-block: 0.14rem;
+      }
+      dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      [role="alert"] {
+        color: #8d2929;
+      }
+      [role="status"]:empty,
+      [role="alert"]:empty {
+        margin: 0;
+      }
+      @media print {
+        .picker,
+        button,
+        header p {
+          display: none;
+        }
+        main {
+          width: 100%;
+          padding: 0;
+        }
+        article {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Score the price pilot</h1>
+        <p>
+          Choose the tally you filled in after the visits. You’ll see how many people understood the
+          total on each page, grouped by device. The file stays on this device.
+        </p>
+      </header>
+      <div class="picker">
+        <label for="tally">Choose a tally file (.csv)</label>
+        <input id="tally" type="file" accept=".csv,text/csv" />
+      </div>
+      <p id="error" role="alert"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="results" aria-labelledby="result-title" hidden>
+        <h2 id="result-title">Results by page and device</h2>
+        <p>
+          Each rate includes everyone who saw the question in that group, including people who asked
+          for help or left without answering.
+        </p>
+        <div class="result-grid" id="groups"></div>
+        <button id="print" type="button">Print or save results as PDF</button>
+      </section>
+      <noscript
+        >Enable JavaScript to score a tally here, or use the arithmetic in START-HERE.txt.</noscript
+      >
+    </main>
+    <script>
+      "use strict";
+      const outcomes = [
+        ["correct_unaided", "Correct without help"],
+        ["incorrect_unaided", "Incorrect without help"],
+        ["unsure_unaided", "Unsure without help"],
+        ["help_before_answer", "Asked for help first"],
+        ["no_answer", "Left without answering"],
+      ];
+      const columns = ["page", "device_group", "attempted", ...outcomes.map(([key]) => key)];
+      const picker = document.querySelector("#tally");
+      const status = document.querySelector("#status");
+      const error = document.querySelector("#error");
+      const results = document.querySelector("#results");
+      const groups = document.querySelector("#groups");
+      const formatPercent = new Intl.NumberFormat("en", {
+        style: "percent",
+        maximumFractionDigits: 1,
+      });
+      let selection = 0;
+
+      function readCells(line, rowNumber) {
+        // Tally categories and counts are single-line fields. Accept standard CSV quoting.
+        const field = /(?:"((?:[^"]|"")*)"|([^",]*))(,|$)/y;
+        const values = [];
+        while (true) {
+          const match = field.exec(line);
+          if (!match)
+            throw Error(
+              "Row " +
+                rowNumber +
+                " has invalid CSV quoting. Save your tally as a comma-separated CSV and try again.",
+            );
+          values.push((match[1] === undefined ? match[2] : match[1].replaceAll('""', '"')).trim());
+          if (match[3] === "") return values;
+        }
+      }
+
+      function count(value, label, rowNumber) {
+        if (!value) return 0;
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          throw Error("Row " + rowNumber + " needs a nonnegative whole number in " + label + ".");
+        }
+        return Number(value);
+      }
+
+      function readTally(text) {
+        const lines = text.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+        const header = readCells(lines[0], 1);
+        if (header.length !== columns.length || !columns.every((key) => header.includes(key))) {
+          throw Error(
+            "The column headings differ from tally.csv. Keep its eight headings and save the file as a comma-separated CSV.",
+          );
+        }
+        const rows = [];
+        const seen = new Set();
+        for (let index = 1; index < lines.length; index++) {
+          if (!lines[index].trim()) continue;
+          const rowNumber = index + 1;
+          const cells = readCells(lines[index], rowNumber);
+          if (cells.length !== columns.length)
+            throw Error("Row " + rowNumber + " needs eight columns. Compare it with tally.csv.");
+          const record = Object.fromEntries(header.map((key, column) => [key, cells[column]]));
+          const page = record.page.toLowerCase();
+          if (page !== "cedar" && page !== "linden")
+            throw Error("Row " + rowNumber + " needs cedar or linden in the page column.");
+          const device = record.device_group;
+          if (!device || device.length > 80 || /[\u0000-\u001f\u007f]/.test(device)) {
+            throw Error(
+              "Row " + rowNumber + " needs a short device category such as phone or desktop.",
+            );
+          }
+          const key = JSON.stringify([page, device.toLowerCase()]);
+          if (seen.has(key))
+            throw Error(
+              "Row " +
+                rowNumber +
+                " repeats an earlier page and device. Combine their counts in one row.",
+            );
+          seen.add(key);
+          const attempted = count(record.attempted, "attempted", rowNumber);
+          if (!record.attempted && outcomes.some(([key]) => record[key] !== "")) {
+            throw Error(
+              "Row " +
+                rowNumber +
+                " has outcome counts. Enter how many people saw the question in attempted.",
+            );
+          }
+          const counts = outcomes.map(([key]) => count(record[key], key, rowNumber));
+          if (counts.reduce((sum, value) => sum + value, 0) !== attempted) {
+            throw Error(
+              "Row " +
+                rowNumber +
+                " has outcome counts that do not add up to attempted. Count each visit once.",
+            );
+          }
+          rows.push({ page, device, attempted, counts });
+        }
+        if (!rows.length)
+          throw Error(
+            "The file has headings only. Add a page and device row for each group, as shown in tally.csv.",
+          );
+        return rows;
+      }
+
+      function element(tag, value) {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        return node;
+      }
+
+      function showRow(row) {
+        const card = document.createElement("article");
+        const pageLabel = row.page === "cedar" ? "Cedar" : "Linden";
+        card.append(element("h3", pageLabel + " · " + row.device));
+        card.append(element("p", row.page === "cedar" ? "$350 for two people" : "$350 per person"));
+        const correct = row.counts[0];
+        card.append(
+          element(
+            "p",
+            row.attempted
+              ? correct +
+                  " of " +
+                  row.attempted +
+                  " correct without help (" +
+                  formatPercent.format(correct / row.attempted) +
+                  ")"
+              : "No recorded attempts",
+          ),
+        );
+        const counts = document.createElement("dl");
+        outcomes.forEach(([, label], index) => {
+          const item = document.createElement("div");
+          item.append(element("dt", label), element("dd", String(row.counts[index])));
+          counts.append(item);
+        });
+        card.append(counts);
+        return card;
+      }
+
+      picker.addEventListener("change", async () => {
+        const request = ++selection;
+        const file = picker.files[0];
+        groups.replaceChildren();
+        results.hidden = true;
+        error.textContent = "";
+        status.textContent = "";
+        if (!file) return;
+        // Permit reselecting the same local file after correcting the tally in a spreadsheet.
+        picker.value = "";
+        try {
+          if (file.size > 256 * 1024) throw Error("Choose the anonymous tally CSV, up to 256 KiB.");
+          let text;
+          try {
+            text = await file.text();
+          } catch {
+            throw Error("The file could not be read. Choose a local copy of tally.csv.");
+          }
+          if (request !== selection) return;
+          const rows = readTally(text);
+          if (rows.every((row) => row.attempted === 0)) {
+            status.textContent =
+              "No sessions recorded. Enter the visits in tally.csv, save it, and choose it again.";
+            return;
+          }
+          groups.replaceChildren(...rows.map(showRow));
+          results.hidden = false;
+          status.textContent = "Tally checked.";
+        } catch (issue) {
+          if (request === selection) error.textContent = issue.message;
+        }
+      });
+      document.querySelector("#print").addEventListener("click", () => window.print());
+    </script>
+  </body>
+</html>

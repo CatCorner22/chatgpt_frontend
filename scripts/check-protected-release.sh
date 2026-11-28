@@ -11,6 +11,7 @@ npm --prefix north-star-kit test
 npm run test:benchmark
 npm run test:sites-build
 python3 scripts/test-colleague-kit.py
+node scripts/test-price-comprehension.mjs
 npm run build:sites
 WRANGLER_SEND_METRICS=false node scripts/test-protected-worker.mjs
 npm run test:booking-pilot

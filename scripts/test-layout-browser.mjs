@@ -138,6 +138,7 @@ try {
   const shortcut = page.getByRole("link", { name: /Browse designer layouts/i });
   const newGoal = page.getByRole("radio", { name: "New app or website", exact: true });
   await newGoal.check();
+  assert.equal(await page.getByRole("button", { name: /^Resume / }).count(), 0);
   const briefMode = page.getByRole("checkbox", { name: "Keep it brief" });
   await briefMode.uncheck();
   const before = await snapshot();
@@ -266,6 +267,67 @@ try {
   assert.equal(archived.state.page.composition, "journal");
   assert.deepEqual(archived.state.content, original.content);
 
+  // Give the copy a name that differs from its brand, then interrupt the work with an unapplied preview.
+  const copyEntry = savedDesigns.find((entry) => entry.id === copy.libraryId);
+  const name = "Riverside bindery · spring edition";
+  await page
+    .getByText(copyEntry.title + " · Comparison layout · Saved in this browser", { exact: true })
+    .waitFor();
+  await page.getByRole("link", { name: "My designs", exact: true }).click();
+  const rename = page.getByRole("textbox", { name: "Name for " + copyEntry.title, exact: true });
+  await rename.fill(name);
+  await rename.press("Tab");
+  await page.getByRole("textbox", { name: "Name for " + name, exact: true }).waitFor();
+  await page.getByRole("link", { name: "Focus home", exact: true }).click();
+  const resume = button("Resume " + name);
+  await resume.waitFor();
+  await page.getByText(/Saved in this browser.*Comparison layout/i).waitFor();
+  const beforeBrowsing = await snapshot();
+  await shortcut.click();
+  await layout("Showcase").check();
+  await frame("Showcase").getByRole("heading", { name: mine }).waitFor();
+  await page.goBack();
+  await resume.waitFor();
+  await page.reload();
+  await page.setViewportSize({ width: 320, height: 850 });
+  await resume.waitFor();
+  await page.getByText(/Saved in this browser.*Comparison layout/i).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  assert.deepEqual(await snapshot(), beforeBrowsing, "Viewing the Garden cue changed saved work.");
+  const otherOwner = await context.newPage();
+  await useLoopbackSession(otherOwner, origin, "another-layout-browser-owner");
+  await otherOwner.goto(origin.href);
+  await otherOwner
+    .getByRole("button", { name: "Continue", exact: true })
+    .and(otherOwner.locator(":enabled"))
+    .waitFor();
+  assert.equal(await otherOwner.getByRole("button", { name: /^Resume / }).count(), 0);
+  assert.equal(await otherOwner.getByText(name, { exact: true }).count(), 0);
+  await otherOwner.close();
+  const rescueKey = ownerPrefix + "refraction:pending-rescue";
+  const rescueRaw = JSON.stringify({
+    ...original,
+    libraryId: null,
+    content: { ...original.content, headline: "A different pending redesign" },
+  });
+  await page.evaluate(([key, raw]) => sessionStorage.setItem(key, raw), [rescueKey, rescueRaw]);
+  await resume.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(studio);
+  await page
+    .getByTitle("Working page preview")
+    .contentFrame()
+    .locator("body.comparison")
+    .getByRole("heading", { name: mine })
+    .waitFor();
+  assert.equal((await store("draft")).libraryId, copy.libraryId);
+  await page
+    .getByText(name + " · Comparison layout · Saved in this browser", { exact: true })
+    .waitFor();
+  assert.equal(await page.evaluate((key) => sessionStorage.getItem(key), rescueKey), rescueRaw);
+  await page.evaluate((key) => sessionStorage.removeItem(key), rescueKey);
+
   for (const name of ["Editorial", "Product", "Studio", "Showcase"]) {
     await page.goto(layouts);
     await layout(name).check();
@@ -331,6 +393,12 @@ try {
     .waitFor();
   assert.equal(page.url(), layouts);
   assert.deepEqual(await store("draft"), beforeFailure);
+  const afterRefusal = await context.newPage();
+  await useLoopbackSession(afterRefusal, origin, ownerId);
+  await afterRefusal.goto(origin.href);
+  await afterRefusal.getByText(/Saved in this browser.*Editorial layout/i).waitFor();
+  assert.equal(await afterRefusal.getByText(/Saved in this browser.*Product layout/i).count(), 0);
+  await afterRefusal.close();
   await page.reload();
   await layout("Product").check();
   await button("Apply to my design").click();
@@ -349,7 +417,7 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     browserName +
-      " passed Garden keyboard/Back, six layouts, 49 themes, phone sizing, preview isolation, copy/apply, reload, and downloaded HTML/ZIP parity.",
+      " passed Garden resume, owner isolation, keyboard/Back, six layouts, 49 themes, phone sizing, preview isolation, copy/apply, refused writes, reload, and downloaded HTML/ZIP parity.",
   );
 } finally {
   await browser.close();

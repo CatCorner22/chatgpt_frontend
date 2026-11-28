@@ -8,6 +8,7 @@ import { normalizeTokens, STEPS, type Tokens } from "@/lib/design";
 import { buildLocalOptions } from "@/lib/local-design";
 import { readLibrary, restoreVersion, writeLibrary } from "@/lib/library";
 import { readLayoutDraft, commitLayoutDraft } from "@/lib/layout-draft";
+import { readSavedDesign, requestSavedDesign } from "@/lib/saved-design-resume";
 import { deferred } from "./deferred";
 
 const operations = vi.hoisted(() => ({
@@ -172,6 +173,79 @@ afterEach(() => {
 });
 
 describe("Studio and My designs version ownership", () => {
+  it("declines a superseded Garden resume before touching either design or its pending rescue", async () => {
+    const first = mount(makeState());
+    await screen.findByTestId("workshop-accent");
+    const ticket = requestSavedDesign(readSavedDesign()!);
+    first.unmount();
+    const previous = window.history.state;
+    window.history.replaceState(ticket, "");
+    try {
+      const other = {
+        ...saved(),
+        libraryId: "other-design",
+        content: { ...saved().content!, headline: "Elsewhere" },
+      };
+      localStorage.setItem(key, JSON.stringify(other));
+      sessionStorage.setItem("refraction:pending-rescue", "retained");
+      const write = vi.spyOn(Storage.prototype, "setItem");
+      const page = render(<FocusHome />);
+      expect(await screen.findByText("Your saved design changed")).toBeVisible();
+      expect(screen.getByRole("link", { name: "Return to the Garden" })).toBeVisible();
+      expect(write).not.toHaveBeenCalled();
+      expect(saved().libraryId).toBe("other-design");
+      expect(sessionStorage.getItem("refraction:pending-rescue")).toBe("retained");
+      page.unmount();
+      write.mockRestore();
+    } finally {
+      window.history.replaceState(previous, "");
+    }
+  });
+
+  it("cannot substitute an intervening save between verifying the ticket and restoring Studio", async () => {
+    const app = mount(makeState());
+    await screen.findByTestId("workshop-accent");
+    const ticket = requestSavedDesign(readSavedDesign()!);
+    app.unmount();
+    const previous = window.history.state;
+    window.history.replaceState(ticket, "");
+    const other = { ...saved(), libraryId: "concurrent-design" };
+    const getItem = Storage.prototype.getItem;
+    let reads = 0;
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (
+      this: Storage,
+      name,
+    ) {
+      if (name === key && ++reads === 2) localStorage.setItem(key, JSON.stringify(other));
+      return getItem.call(this, name);
+    });
+    try {
+      render(<FocusHome />);
+      expect(await screen.findByText("Your saved design changed")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      expect(saved().libraryId).toBe("concurrent-design");
+    } finally {
+      read.mockRestore();
+      window.history.replaceState(previous, "");
+    }
+  });
+
+  it("reopens the working draft after a Garden resume ticket expires without consuming an older rescue", async () => {
+    const previous = window.history.state;
+    window.history.replaceState({ focusGardenResume: "previous-document" }, "");
+    const fixture = makeState();
+    const rescue = JSON.stringify({ ...fixture, libraryId: "unrelated" });
+    sessionStorage.setItem("refraction:pending-rescue", rescue);
+    try {
+      mount(fixture);
+      await screen.findByTestId("workshop-accent");
+      expect(saved().libraryId).toBe(fixture.libraryId);
+      expect(sessionStorage.getItem("refraction:pending-rescue")).toBe(rescue);
+    } finally {
+      window.history.replaceState(previous, "");
+    }
+  });
+
   async function editThenRestore(whileOpen: boolean) {
     const original = { ...makeState(), projectId: "saved-account-project" };
     const app = mount(original);

@@ -23,6 +23,7 @@ import {
 } from "@/lib/review-room";
 import builderBrief from "../../docs/examples/river-kiln-builder.zip?url";
 import organizerGuide from "../../docs/RIVER-KILN-DESIGNER-STUDY.md?url";
+import priceStudy from "../../examples/price-comprehension/Focus-Price-Comprehension-Pilot.zip?url";
 import { downloadBlob } from "@/lib/download-blob";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -534,6 +535,25 @@ export function PilotOrganizer({ onClose }: { onClose: () => void }) {
           <Button asChild variant="outline">
             <a href="/examples/river-kiln-booking-pilot.zip" download>
               Download the ready-to-run study
+            </a>
+          </Button>
+        </section>
+      )}
+      {!pilot && (
+        <section
+          aria-labelledby="price-study-title"
+          className="space-y-2 border-t border-border pt-4"
+        >
+          <h2 id="price-study-title" className="font-display text-xl">
+            Can visitors tell what two places cost?
+          </h2>
+          <p className="max-w-2xl text-sm">
+            Give each visitor one of two workshop pages and ask what they would pay. The guide,
+            tally and optional scorer work offline in a browser.
+          </p>
+          <Button asChild variant="outline">
+            <a href={priceStudy} download="Focus-Price-Comprehension-Pilot.zip">
+              Download the price study
             </a>
           </Button>
         </section>

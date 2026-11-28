@@ -36,6 +36,11 @@ import {
 } from "@/lib/ux";
 import { toast } from "sonner";
 import { readExamOptionDraft } from "@/lib/exam-option-draft";
+import {
+  matchesSavedDesign,
+  readSavedDesignSnapshot,
+  takeSavedDesign,
+} from "@/lib/saved-design-resume";
 import { takeLibraryOpenId } from "@/lib/library-open";
 import {
   openLibraryDesign,
@@ -99,8 +104,10 @@ function Studio({
     restoreState,
     flush,
     issue: persistenceIssue,
+    saved: savedDesign,
   } = useStudioDraft();
   const [loaded, setLoaded] = useState(false);
+  const [resumeChanged, setResumeChanged] = useState(false);
   const [recoveryError, setRecoveryError] = useState<{
     raw: string | null;
     message: string;
@@ -120,6 +127,26 @@ function Studio({
     setHandoffIssue("");
     try {
       const original = focusLocalStorage.getItem(KEY);
+      const resumeTicket = window.history.state?.focusGardenResume;
+      const expected = takeSavedDesign(resumeTicket);
+      if (expected) {
+        // Restore the exact bytes checked for this click. The normal recovery path reads the
+        // active storage key afresh and could pick up a different tab's subsequent selection.
+        const snapshot = readSavedDesignSnapshot(original);
+        if (!snapshot || !matchesSavedDesign(expected, snapshot.saved)) {
+          setResumeChanged(true);
+          return;
+        }
+        try {
+          const copies = readStudioRecoveries(focusLocalStorage, KEY);
+          restoreState(snapshot.draft, original, snapshot.entry);
+          setRecoveries(copies);
+          setLoaded(true);
+        } catch {
+          setResumeChanged(true);
+        }
+        return;
+      }
       const result = restoreStudioSave(
         focusLocalStorage,
         KEY,
@@ -179,11 +206,14 @@ function Studio({
         // This history entry already has a confirmed layout save. An older rescue
         // belongs to its own navigation, including after refreshing this entry.
         const openedLayout = window.history.state?.focusLayoutOpen === true;
-        const libraryId = openedLayout
+        // Explicit return-to-draft entries, including reload and Forward, never claim a rescue
+        // meant for a different navigation. The Studio workspace keeps its option edits.
+        const openCurrent = openedLayout || typeof resumeTicket === "string";
+        const libraryId = openCurrent
           ? null
           : takeLibraryOpenId(window.history.state?.focusLibraryOpen);
         const pending =
-          libraryId || openedLayout
+          libraryId || openCurrent
             ? null
             : focusSessionStorage.getItem("refraction:pending-rescue");
         if (libraryId || pending) {
@@ -354,6 +384,22 @@ function Studio({
       );
     }
   }
+  if (resumeChanged)
+    return (
+      <div className="min-h-screen">
+        <AppHeader />
+        <main className="mx-auto max-w-2xl px-6 py-16">
+          <h1 className="font-display text-3xl">Your saved design changed</h1>
+          <p className="my-5">
+            Return to the Garden to see the current design, or open the version you want in My
+            designs.
+          </p>
+          <Link to="/" search={{}} className="garden-text-action">
+            Return to the Garden
+          </Link>
+        </main>
+      </div>
+    );
   if (!loaded)
     return (
       <div className="min-h-screen">
@@ -457,7 +503,13 @@ function Studio({
                   </span>
                 </HelpTip>
               )}
-              {dirty && !persistenceIssue && <span className="eyebrow">Browser draft</span>}
+              {savedDesign ? (
+                <span className="max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {savedDesign.title} · {savedDesign.detail} · Saved in this browser
+                </span>
+              ) : dirty && !persistenceIssue ? (
+                <span className="eyebrow">Browser draft</span>
+              ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-1">
               <>

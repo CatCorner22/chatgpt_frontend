@@ -61,6 +61,11 @@ try {
       "river-kiln-builder.zip",
       "docs/examples/river-kiln-builder.zip",
     ],
+    [
+      "Download the price study",
+      "Focus-Price-Comprehension-Pilot.zip",
+      "examples/price-comprehension/Focus-Price-Comprehension-Pilot.zip",
+    ],
     ["Download organizer guide", "organizer-guide.md", "docs/RIVER-KILN-DESIGNER-STUDY.md"],
   ]) {
     const [file] = await Promise.all([

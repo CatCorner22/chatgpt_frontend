@@ -87,6 +87,10 @@ async function openHeadlineEditor(page, isApp) {
 }
 
 async function restoreWhileEditing(context, page, child, parent) {
+  const garden = await context.newPage();
+  await garden.goto(origin);
+  const resume = garden.getByRole("button", { name: "Resume " + child.title, exact: true });
+  await resume.waitFor();
   const library = await context.newPage();
   const cardFor = (tab, title) =>
     tab
@@ -104,6 +108,10 @@ async function restoreWhileEditing(context, page, child, parent) {
   assert.equal(restored.state.content.headline, earlier.content.headline);
   assert.equal(restored.state.projectId, child.state.projectId);
   assert.equal(restored.state.savedHash, null);
+  await resume.waitFor({ state: "hidden" });
+  await garden.getByRole("heading", { name: "Where do we start?", exact: true }).waitFor();
+  assert.equal(await garden.getByRole("button", { name: /^Resume / }).count(), 0);
+  await garden.close();
   await library.close();
 
   const newHeadline = "Fresh Studio edit after the Library restore";

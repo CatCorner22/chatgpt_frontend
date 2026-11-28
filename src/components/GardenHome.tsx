@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, PanelsTopLeft } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { GardenJourneyBrief } from "@/components/GardenJourneyBrief";
+import { GardenResumeDesign } from "@/components/GardenResumeDesign";
 import { GardenStudioAction } from "@/components/GardenStudioAction";
 import { GardenDecisionGuide } from "@/components/GardenDecisionGuide";
 import { focusLocalStorage } from "@/lib/browser-storage";
@@ -155,6 +156,7 @@ export function GardenHome() {
         {isGoal ? "Where do we start?" : step.title}
       </h1>
       <p className="garden-intro">{isGoal ? "I’m Reverie, your design guide." : step.intro}</p>
+      <GardenResumeDesign />
     </>
   );
 

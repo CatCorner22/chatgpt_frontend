@@ -7,6 +7,7 @@ import { gardenJourneyKey, readGardenJourney } from "@/lib/garden-journey";
 import { GARDEN_FORMULA } from "@/lib/garden-formula";
 import { normalizeTokens } from "@/lib/design";
 import { LIBRARY_KEY } from "@/lib/library";
+import { takeSavedDesign } from "@/lib/saved-design-resume";
 import { takeLibraryOpenId } from "@/lib/library-open";
 import { PROGRESS_KEY } from "@/lib/launch";
 import { ONBOARDING_KEY } from "@/lib/onboarding";
@@ -68,6 +69,94 @@ afterEach(() => {
 });
 
 describe("Garden home", () => {
+  function saveResumeFixture(name = "North Shore", composition = "journal") {
+    const state = {
+      content: {
+        brand: "Brand from the original",
+        headline: "A morning by the lake",
+        sub: "",
+        cta: "",
+        quote: "",
+        features: [],
+      },
+      tokens: normalizeTokens({}),
+      libraryId: "original",
+      page: { composition },
+      stage: "rx",
+    };
+    localStorage.setItem(STUDIO_KEY, JSON.stringify(state));
+    localStorage.setItem(
+      LIBRARY_KEY,
+      JSON.stringify({
+        version: 1,
+        entries: [
+          { id: "copy", title: name, state: { ...state, libraryId: "copy" } },
+          { id: "original", title: name, state },
+        ],
+      }),
+    );
+    return state;
+  }
+
+  it("names the confirmed current design across Garden stops without touching saved work", async () => {
+    saveResumeFixture();
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    const { unmount } = render(<GardenHome />);
+    const resume = await screen.findByRole("button", { name: "Resume North Shore" });
+    expect(resume).toHaveAccessibleDescription("Saved in this browser · Journal layout");
+    fireEvent.click(resume);
+    const { state } = navigate.mock.lastCall![0];
+    expect(JSON.parse(takeSavedDesign(state.focusGardenResume)!.raw).libraryId).toBe("original");
+    expect(takeSavedDesign(state.focusGardenResume)).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    visitStep("plan");
+    expect(await screen.findByRole("button", { name: "Resume North Shore" })).toBeVisible();
+    unmount();
+    render(<GardenHome />);
+    expect(await screen.findByRole("button", { name: "Resume North Shore" })).toBeVisible();
+  });
+
+  it("refreshes committed names, withdraws a conflicting save, and compares again on click", async () => {
+    const original = saveResumeFixture();
+    render(<GardenHome />);
+    await screen.findByRole("button", { name: "Resume North Shore" });
+    saveResumeFixture("Second printing");
+    fireEvent(window, new StorageEvent("storage", { key: LIBRARY_KEY }));
+    const resume = await screen.findByRole("button", { name: "Resume Second printing" });
+    localStorage.setItem(
+      STUDIO_KEY,
+      JSON.stringify({ ...original, brief: "Another tab’s version" }),
+    );
+    navigate.mockClear();
+    fireEvent.click(resume);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /^Resume / })).not.toBeInTheDocument();
+    expect(screen.getByText(/Your saved design changed/)).toBeVisible();
+  });
+
+  it.each(["missing", "damage", "denied", "broken history"])(
+    "omits the cue for %s saved work without trying to repair storage",
+    async (condition) => {
+      const fixture = saveResumeFixture();
+      if (condition === "missing") localStorage.removeItem(STUDIO_KEY);
+      if (condition === "damage") localStorage.setItem(LIBRARY_KEY, "corrupt");
+      if (condition === "broken history")
+        localStorage.setItem(STUDIO_KEY, JSON.stringify({ ...fixture, past: [null] }));
+      if (condition === "denied") {
+        const getItem = Storage.prototype.getItem;
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key) {
+          if (key === LIBRARY_KEY) throw new Error("Storage unavailable");
+          return getItem.call(this, key);
+        });
+      }
+      const write = vi.spyOn(Storage.prototype, "setItem");
+      render(<GardenHome />);
+      await screen.findByRole("button", { name: "Continue" });
+      expect(screen.queryByRole("button", { name: /^Resume / })).not.toBeInTheDocument();
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
+
   it("saves a visitor goal and an approach across stops and reload without granting completion", async () => {
     seedProtectedRecords();
     const { unmount } = render(<GardenHome />);
@@ -449,7 +538,7 @@ describe("Garden home", () => {
     expect(screen.queryByText(/could not be confirmed as saved/)).not.toBeInTheDocument();
   });
 
-  it("opens without saving defaults, inspecting project data or changing existing work", async () => {
+  it("reads only preferences and the active draft when there is no restorable design, leaving project data intact", async () => {
     seedProtectedRecords();
     const reads = vi.spyOn(Storage.prototype, "getItem");
     const writes = vi.spyOn(Storage.prototype, "setItem");
@@ -460,7 +549,9 @@ describe("Garden home", () => {
       "Where do we start?",
     );
     expect(screen.getByRole("main")).toHaveAttribute("aria-busy", "false");
-    expect(reads.mock.calls.every(([key]) => key === GARDEN_KEY)).toBe(true);
+    expect(new Set(reads.mock.calls.map(([key]) => key))).toEqual(
+      new Set([GARDEN_KEY, STUDIO_KEY]),
+    );
     expect(writes).not.toHaveBeenCalled();
     expect(removes).not.toHaveBeenCalled();
     expect(clears).not.toHaveBeenCalled();

@@ -165,3 +165,24 @@
     padding: 12px;
   }
 }
+
+.garden-resume {
+  margin-block-start: 1rem;
+  padding-inline-start: 0.875rem;
+  border-inline-start: 2px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.garden-resume .garden-text-action {
+  text-align: start;
+  min-height: 2.75rem;
+}
+
+.garden-resume svg {
+  flex-shrink: 0;
+}
+
+.garden-resume p {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}

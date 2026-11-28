@@ -1,0 +1,33 @@
+Focus · Price comprehension pilot
+Organizer guide
+
+What the visitor does
+A visitor reads a fictional stained-glass workshop page and answers one question about the Pair offer. Plan about two minutes. This is a test of how the page communicates. The two pages use the same words and layout apart from one price unit.
+
+Prepare
+Extract the ZIP. Give each visitor only their assigned HTML file from the pages folder. Double-click that file to open it in a browser. Each page works offline on its own. Keep this guide, score.html, the tally and the other visitor page with the organizer. Use practice sessions only.
+
+Keep assignments fair
+For each device group, flip a coin for the first visitor in each pair. Heads gives that visitor cedar.html. Tails gives them linden.html. Give the other file to the next visitor in that group. Start a new coin flip for each pair. Use a fresh visitor for each assignment. If a pair is incomplete, keep the actual counts. Keep zoom, device, starting scroll position and facilitator instructions the same within a group. Visitors may scroll or use the keyboard.
+
+Run one visit
+1. Explain that participation is optional and you are testing the page. Open the assigned file at the top. Use the same opening each time, “Please look at this workshop page.”
+2. As soon as they are ready, ask exactly, “What is the total for two people using the pair offer?” Allow them to look at the page. Give them time and accept “unsure.” Avoid pointing, naming the price or explaining the unit.
+3. Record their first unaided answer in the tally. If they ask for a hint first, record “help before answer.” You can offer an explanation after recording. End the session there.
+
+Scoring key · organizer only
+cedar.html shows $350 for two people. The correct total is $350.
+linden.html shows $350 per person. The correct total is $700.
+Accept the numerical amount spoken or shown by the visitor, including equivalent currency formatting. On the linden page, score $350 as an incorrect total.
+
+Use the tally
+Open tally.csv in a spreadsheet or print it. For every visitor shown the question, increment attempted and exactly one outcome: correct_unaided, incorrect_unaided, unsure_unaided, help_before_answer or no_answer. Use no_answer when the person leaves without answering after the question is shown. Add a fresh row for another device group if needed. The five outcome counts must sum to attempted. Keep device categories anonymous, such as phone or desktop. Use one row for each page and device combination. For a group with visits, enter attempted. Empty outcome cells in that row count as zero. Leave unvisited groups blank.
+
+Score your tally offline
+Save the completed spreadsheet as a comma-separated UTF-8 CSV. Double-click score.html in a browser and choose your saved CSV. If the scorer identifies a row to correct, edit the spreadsheet, save it and choose the file again. Use “Print or save results as PDF” to keep a report. The scorer reads the file on your device. You can also score a printed tally by hand.
+
+Read the result
+Report correct_unaided divided by attempted for each page and device group. Show every outcome count and denominator. A group with zero attempts has no result. A large number of unsure answers or a consistent wrong total is a reason to revisit where the unit appears. A small pilot describes these visitors and this wording. This trial measures price comprehension. Collect only the anonymous counts in the tally.
+
+Build reference
+Both pages were generated with Focus's authored page renderer at commit 69849f5, with the Graphite Precision theme and Comparison layout. Font data and notices are inside each HTML file. The tally is intentionally empty.

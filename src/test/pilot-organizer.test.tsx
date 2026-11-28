@@ -100,6 +100,7 @@ describe("private three-way pilot organizer", () => {
     render(<BlindReviewRoom />);
     await screen.findByRole("link", { name: /Open sample page/ });
     expect(screen.queryByRole("button", { name: /organizer workspace/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download the price study" })).toBeNull();
     expect(screen.queryByText(/independent expert build/i)).toBeNull();
   });
   it("starts empty, masks a shuffled packet, and calculates matched ratings only from supplied files", async () => {

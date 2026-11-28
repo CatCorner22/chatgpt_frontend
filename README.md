@@ -21,7 +21,7 @@ The **Made for you** gallery includes six new original starters: Purr & Paper, V
 
 The project's defined **North Star** is frontend UI and UX as good as the best human coders. See [the current review and priorities](docs/NORTH-STAR-REVIEW.md) for the evidence, remaining gaps and next acceptance criteria.
 
-Three proposed studies cover whether visitors understand prices, whether owners resume the right draft, and whether a developer handoff preserves a design’s character. The first study includes two offline pages and a blank tally. [Study guide and pilot](docs/NORTH-STAR-RELIABILITY-REVIEW.md)
+Three studies cover whether visitors understand prices, whether owners resume the right draft, and whether a developer handoff preserves a design’s character. To try the price study, open **Tools → Blind review room → Open private organizer workspace → Download the price study**. The ZIP includes two workshop pages, a moderator guide, a blank tally and an offline scorer. [Study guide and pilot](docs/NORTH-STAR-RELIABILITY-REVIEW.md)
 
 ## Run locally
 

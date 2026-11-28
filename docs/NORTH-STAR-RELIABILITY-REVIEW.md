@@ -4,7 +4,7 @@ Focus’s layout browser can show the same words in six arrangements. Its releas
 
 ## 1. Can a visitor tell what they will pay?
 
-The offline pilot includes two standalone Focus pages, a moderator guide and a blank tally. Extract the ZIP, open START-HERE.txt and give each visitor only their assigned page. [Download the pilot](../examples/price-comprehension/Focus-Price-Comprehension-Pilot.zip)
+Extract the offline pilot, open START-HERE.txt and give each visitor only their assigned page. Record anonymous counts in tally.csv. Open score.html and choose that CSV to see correct unaided answers out of everyone shown each page on each device. The scorer flags inconsistent counts and can print the results. [Download the pilot](../examples/price-comprehension/Focus-Price-Comprehension-Pilot.zip)
 
 Start here. In a disposable copy of the Comparison sample, show a pair of workshop places. Give each visitor one randomly assigned version. One says “$350 for two people” and the other says “$350 per person.” Keep the layout, other offers and device the same. Before booking, ask “What is the total for two people using the pair offer?” The answer changes from $350 to $700. Verify the actual exported words and their fit before each session.
 
@@ -12,7 +12,9 @@ Record correct unaided answers out of everyone shown each version. Keep “unsur
 
 ## 2. Can an owner safely pick up yesterday’s work?
 
-Give a first-time owner a practice draft. Ask them to save a copy, try another layout without applying it, then leave for a short unrelated task. On return ask “Which version is saved? Show me where you would continue.” Compare the current experience with a prototype that shows the same short cue before leaving and after returning, for example “Saved copy · Journal.” Generate that cue from a confirmed save. Run a separate refused-save case and check that nobody is told the change succeeded.
+Prepare two disposable practice designs named “Saturday classes” and “Saturday classes · summer.” Give the summer copy the Journal layout. Starting in that copy, ask a first-time owner to preview Showcase, return to the Garden and spend two minutes on an unrelated task. Then ask “Which version is saved? Show me where you would continue.” Leave the controls unnamed in the prompt. After they open Studio, check the design name and the layout that actually opened.
+
+For a comparison, assign each participant to one build. Use the same practice designs, device and interruption in each group. Version 19 is the baseline. The updated build identifies a confirmed browser save in Studio and offers that design by name in the Garden. Separately rehearse a refused save in a disposable browser profile. Record whether the owner can identify the version Focus kept. [Version 19 source](https://github.com/CatCorner22/chatgpt_frontend/tree/4b924866abe1dac759c651abb3ecc68df78a07d9)
 
 Record the first design opened, seconds from return to the first correct action, help, and any edit to the wrong original. Count unfinished attempts alongside times for successful attempts. Altmann and Trafton found that pre-interruption visual cues helped people resume a simulated task. Whether such a cue helps a Focus owner is the experiment. [Task interruption and resumption cues](https://interruptions.net/literature/Altmann-CogSci04.pdf)
 

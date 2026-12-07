@@ -11,8 +11,10 @@ import {
   prepareSourceTrial,
   SourceTrialError,
   verifyPreparedSourceTrial,
-  verifySourceTrialSnapshot,
+  type PreparedSourceTrial,
+  type SourceTrialFile,
 } from "@/lib/source-trial";
+import { compareSourceTrialReturn } from "@/lib/source-trial-return";
 
 const component = `import { useState } from "react";
 import styles from "./Booking.module.css";
@@ -57,6 +59,12 @@ const original = (tsx = component, css = stylesheet) => [
   { path: "src/Booking.module.css", content: css },
 ];
 beforeEach(() => vi.stubGlobal("crypto", webcrypto));
+
+async function returnedState(trial: PreparedSourceTrial, files: readonly SourceTrialFile[]) {
+  const encoder = new TextEncoder();
+  const returned = files.map(({ path, content }) => ({ path, bytes: encoder.encode(content) }));
+  return (await compareSourceTrialReturn(trial, returned)).state;
+}
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Target source trial", () => {
@@ -235,16 +243,9 @@ describe("Target source trial", () => {
   it("requires both whole-file preimages and detects a modified proposal", async () => {
     const trial = await prepareSourceTrial(original(), design);
     const after = trial.files.map(({ path, after: content }) => ({ path, content }));
-    await expect(verifySourceTrialSnapshot(trial, after, "after")).resolves.toBeUndefined();
-    await expect(verifySourceTrialSnapshot(trial, after, "before")).rejects.toThrow(
-      SourceTrialError,
-    );
-    await expect(
-      verifySourceTrialSnapshot(trial, [after[0]!, original()[1]!], "after"),
-    ).rejects.toThrow(SourceTrialError);
-    await expect(
-      verifySourceTrialSnapshot(trial, original(component + "\n// Later work"), "before"),
-    ).rejects.toThrow(SourceTrialError);
+    expect(await returnedState(trial, after)).toBe("proposed");
+    expect(await returnedState(trial, [after[0]!, original()[1]!])).toBe("partial");
+    expect(await returnedState(trial, original(component + "\n// Later work"))).toBe("different");
     await expect(
       verifyPreparedSourceTrial({ ...trial, patch: trial.patch + "\nLatter edit" }),
     ).rejects.toThrow(SourceTrialError);
@@ -284,7 +285,9 @@ describe("Target source trial", () => {
           path,
           content: readFileSync(join(cwd, path), "utf8"),
         }));
-        await expect(verifySourceTrialSnapshot(trial, actual, direction)).resolves.toBeUndefined();
+        expect(await returnedState(trial, actual)).toBe(
+          direction === "after" ? "proposed" : "original",
+        );
       }
     } finally {
       rmSync(cwd, { recursive: true, force: true });

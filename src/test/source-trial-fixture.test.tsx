@@ -12,9 +12,10 @@ import { contrast, normalizeTokens } from "@/lib/design";
 import {
   inspectSourceTrial,
   prepareSourceTrial,
-  verifySourceTrialSnapshot,
+  SourceTrialError,
   type SourceTrialFile,
 } from "@/lib/source-trial";
+import { compareSourceTrialReturn } from "@/lib/source-trial-return";
 import type { BookingProps } from "./fixtures/source-trial/Booking";
 import { deferred } from "./deferred";
 
@@ -125,6 +126,12 @@ async function buildFixture(kind: "before" | "after" | "restored", files: Source
   };
 }
 
+async function returnedState(files: readonly SourceTrialFile[]) {
+  const encoder = new TextEncoder();
+  const returned = files.map(({ path, content }) => ({ path, bytes: encoder.encode(content) }));
+  return (await compareSourceTrialReturn(prepared, returned)).state;
+}
+
 function installFixtureCss(css: string) {
   const style = document.createElement("style");
   style.dataset["ownedSourceTrial"] = "true";
@@ -174,15 +181,13 @@ beforeAll(async () => {
     ["forward.patch", "after"],
     ["inverse.patch", "restored"],
   ] as const) {
-    await verifySourceTrialSnapshot(
-      prepared,
-      await readSources(project),
-      phase === "after" ? "before" : "after",
+    expect(await returnedState(await readSources(project))).toBe(
+      phase === "after" ? "original" : "proposed",
     );
     await exec("git", ["apply", "--check", patch], { cwd: project, env: isolatedChildEnv() });
     await exec("git", ["apply", patch], { cwd: project, env: isolatedChildEnv() });
     const files = await readSources(project);
-    await verifySourceTrialSnapshot(prepared, files, phase === "after" ? "after" : "before");
+    expect(await returnedState(files)).toBe(phase === "after" ? "proposed" : "original");
     builds.push(await buildFixture(phase, files));
   }
 }, 30_000);
@@ -345,31 +350,23 @@ describe("owned React/Vite source-trial proof", () => {
       inverse = join(directory, "inverse.patch");
     await writeFile(forward, prepared.patch);
     await writeFile(inverse, prepared.inversePatch);
-    await expect(
-      verifySourceTrialSnapshot(prepared, await readSources(directory), "before"),
-    ).resolves.toBeUndefined();
+    expect(await returnedState(await readSources(directory))).toBe("original");
     await exec("git", ["apply", "--check", forward], { cwd: directory, env: isolatedChildEnv() });
     await exec("git", ["apply", forward], { cwd: directory, env: isolatedChildEnv() });
-    await expect(
-      verifySourceTrialSnapshot(prepared, await readSources(directory), "after"),
-    ).resolves.toBeUndefined();
+    expect(await returnedState(await readSources(directory))).toBe("proposed");
     for (const file of prepared.files)
       expect(await readFile(join(directory, file.path), "utf8")).toBe(file.after);
 
     const unrelatedLaterWork = "Original support notes.\nUnrelated later edit must survive.\n";
     await writeFile(join(directory, "support-notes.txt"), unrelatedLaterWork);
-    await expect(
-      verifySourceTrialSnapshot(prepared, await readSources(directory), "before"),
-    ).rejects.toThrow();
+    expect(await returnedState(await readSources(directory))).toBe("proposed");
     await expect(
       exec("git", ["apply", "--check", forward], { cwd: directory, env: isolatedChildEnv() }),
     ).rejects.toThrow();
     await exec("git", ["apply", "--check", inverse], { cwd: directory, env: isolatedChildEnv() });
     await exec("git", ["apply", inverse], { cwd: directory, env: isolatedChildEnv() });
     expect(await readSources(directory)).toEqual(original);
-    await expect(
-      verifySourceTrialSnapshot(prepared, await readSources(directory), "before"),
-    ).resolves.toBeUndefined();
+    expect(await returnedState(await readSources(directory))).toBe("original");
     expect(await readFile(join(directory, "support-notes.txt"), "utf8")).toBe(unrelatedLaterWork);
   });
 
@@ -390,7 +387,12 @@ describe("owned React/Vite source-trial proof", () => {
           ? { ...file, content: file.content + "\n/* Owner's later edit. */\n" }
           : file,
       );
-      await expect(verifySourceTrialSnapshot(prepared, changed, phase)).rejects.toThrow();
+      // A grown file is refused by the byte bound; any other later edit reads as different.
+      const outcome = await returnedState(changed).catch((error: unknown) => {
+        expect(error).toBeInstanceOf(SourceTrialError);
+        return "refused";
+      });
+      expect(["different", "refused"]).toContain(outcome);
       expect(changed.find((file) => file.path === path)!.content).toContain("Owner's later edit.");
     },
   );
@@ -400,7 +402,6 @@ describe("owned React/Vite source-trial proof", () => {
       path: file.path,
       content: index === 0 ? file.after : file.before,
     }));
-    await expect(verifySourceTrialSnapshot(prepared, partial, "before")).rejects.toThrow();
-    await expect(verifySourceTrialSnapshot(prepared, partial, "after")).rejects.toThrow();
+    expect(await returnedState(partial)).toBe("partial");
   });
 });

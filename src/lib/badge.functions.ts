@@ -41,30 +41,6 @@ export const issueBadge = createServerFn({ method: "POST" })
     return { issued: true as const, id: row.id, reasons: e.reasons };
   });
 
-export const listBadges = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("badges")
-      .select("id,url,title,passing,score,checked_at,issued_at,error")
-      .order("created_at", { ascending: false });
-    if (error) throw new Error("Could not load your badges.");
-    return data;
-  });
-
-export const removeBadge = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { data: gone, error } = await context.supabase
-      .from("badges")
-      .delete()
-      .eq("id", data.id)
-      .select("id");
-    if (error || !gone?.length) throw new Error("Could not remove this badge.");
-    return { ok: true };
-  });
-
 export type PublicBadge = {
   url: string;
   title: string;

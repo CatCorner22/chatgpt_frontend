@@ -4,15 +4,15 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AUTHORED_FONT_FAMILIES } from "../lib/authored-font-availability";
+import {
+  AUTHORED_FONT_COVERAGE,
+  AUTHORED_FONT_FAMILIES,
+  getAuthoredFontAvailability,
+} from "../lib/authored-font-availability";
+import { buildSelectedFonts } from "../lib/authored-font-styles";
 import directions from "../lib/directions.data.json";
 import * as catalog from "../lib/authored-families";
 import { loadAuthoredFontFamilies } from "../lib/load-authored-fonts";
-import {
-  AUTHORED_FONT_COVERAGE,
-  buildEmbeddedFonts,
-  getAuthoredFontAvailability,
-} from "../lib/authored-fonts";
 
 const vendor = "assets/vendor-fonts";
 const generator = "scripts/generate-authored-fonts.mjs";
@@ -44,7 +44,7 @@ describe("portable authored font assets", () => {
   it.each(pairs)(
     "embeds the verified assets and exact notices for %s and %s only",
     async (heading, body, headingWeight) => {
-      const fonts = buildEmbeddedFonts(heading, body);
+      const fonts = buildSelectedFonts(heading, body, catalog.families);
       expect(getAuthoredFontAvailability(heading, body)).toEqual({
         includedFamilies: [heading, body],
         missingFamilies: [],
@@ -105,14 +105,14 @@ describe("portable authored font assets", () => {
   it("embeds both selected typefaces for every Gallery Original", () => {
     for (const { id, direction } of directions) {
       const { headingFont, bodyFont } = direction.tokens;
-      const fonts = buildEmbeddedFonts(headingFont, bodyFont);
+      const fonts = buildSelectedFonts(headingFont, bodyFont, catalog.families);
       expect(fonts.missingFamilies, id).toEqual([]);
       expect(fonts.includedFamilies, id).toEqual([...new Set([headingFont, bodyFont])]);
     }
   });
 
   it("embeds a family and its notices once when both roles use it", () => {
-    const fonts = buildEmbeddedFonts("Newsreader", "Newsreader");
+    const fonts = buildSelectedFonts("Newsreader", "Newsreader", catalog.families);
     expect(fonts.includedFamilies).toEqual(["Newsreader"]);
     expect(fonts.headingStack).toBe(fonts.bodyStack);
     expect([...fonts.css.matchAll(sourceBase64)]).toHaveLength(1);
@@ -125,12 +125,12 @@ describe("portable authored font assets", () => {
 
   it("reports missing selections and gives unknown names safe generic stacks", () => {
     const hostile = '"; } @import url("https://example.com"); </style><script>';
-    const fonts = buildEmbeddedFonts(hostile, "Literata");
+    const fonts = buildSelectedFonts(hostile, "Literata", catalog.families);
     expect(fonts.includedFamilies).toEqual(["Literata"]);
     expect(fonts.missingFamilies).toEqual([hostile]);
     expect(fonts.headingStack).toBe("system-ui, sans-serif");
     expect(fonts.css).not.toContain(hostile);
-    expect(buildEmbeddedFonts("DM Serif Display", "Karla")).toEqual({
+    expect(buildSelectedFonts("DM Serif Display", "Karla", catalog.families)).toEqual({
       css: "",
       headingStack: '"DM Serif Display", Georgia, serif',
       bodyStack: '"Karla", system-ui, sans-serif',
@@ -140,7 +140,9 @@ describe("portable authored font assets", () => {
       supportingFiles: {},
       licenseNotice: "",
     });
-    expect(buildEmbeddedFonts("__proto__", "__proto__").headingStack).toBe("system-ui, sans-serif");
+    expect(buildSelectedFonts("__proto__", "__proto__", catalog.families).headingStack).toBe(
+      "system-ui, sans-serif",
+    );
   });
 
   it.each([

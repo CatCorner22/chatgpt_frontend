@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { AuthoredPagePanel } from "@/components/AuthoredPagePanel";
+import { AuthoredPageEditor } from "@/components/AuthoredPageEditor";
+import { families } from "@/lib/authored-families";
 import { normalizeTokens } from "@/lib/design";
 import { DEFAULT_PAGE_SETTINGS } from "@/lib/page-settings";
 import { webcrypto } from "node:crypto";
@@ -28,7 +29,8 @@ describe("persisted image recovery before handoff", () => {
     async (raw) => {
       if (raw !== null) localStorage.setItem(`focus:page-image:${id}`, raw);
       render(
-        <AuthoredPagePanel
+        <AuthoredPageEditor
+          families={families}
           tokens={normalizeTokens({})}
           content={content}
           settings={{ ...DEFAULT_PAGE_SETTINGS, imageId: id, imageAlt: "Owner image" }}

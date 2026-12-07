@@ -13,7 +13,7 @@ import {
 } from "@/lib/stratosphere";
 
 type AuthoredProps = ComponentProps<
-  typeof import("@/components/AuthoredPagePanel").AuthoredPagePanel
+  typeof import("@/components/AuthoredPageEditor").AuthoredPageEditor
 >;
 import { newGardenJourney, writeGardenJourney } from "@/lib/garden-journey";
 const operations = vi.hoisted(() => ({

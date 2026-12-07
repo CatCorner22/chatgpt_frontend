@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthoredPagePanel } from "@/components/AuthoredPagePanel";
+import { AuthoredPageEditor } from "@/components/AuthoredPageEditor";
+import { families } from "@/lib/authored-families";
 import { normalizeTokens, type Content } from "@/lib/design";
 import { DEFAULT_PAGE_SETTINGS, type PageSettings } from "@/lib/page-settings";
 
@@ -28,7 +29,8 @@ function Editor({
   const [content, setContent] = useState(words);
   const [settings, setSettings] = useState({ ...DEFAULT_PAGE_SETTINGS, composition, actionUrl });
   return (
-    <AuthoredPagePanel
+    <AuthoredPageEditor
+      families={families}
       tokens={tokens}
       content={content}
       settings={settings}

@@ -26,7 +26,7 @@
 ## Tasks
 
 - [x] 1. Official assets: brand_names owns assets/vendor-fonts only; inspect licenses, source URLs, SHA256, WOFF2 metadata and bounds.
-- [x] 2. Pure catalog/helper + renderer: isolated implementation agent owns scripts/generate-authored-fonts.mjs, generated src/lib/authored-fonts.data.json, src/lib/authored-fonts.ts, src/lib/authored-page.ts and corresponding tests. Establish failing assertions, implement, run narrow tests/TS/lint, produce report. Root integrates no overlapping edits.
+- [x] 2. Pure catalog/helper + renderer: isolated implementation agent owns scripts/generate-authored-fonts.mjs, generated src/lib/authored-fonts.data.json, src/lib/authored-fonts.ts (since replaced by authored-font-styles.ts, authored-font-availability.ts and load-authored-fonts.ts), src/lib/authored-page.ts and corresponding tests. Establish failing assertions, implement, run narrow tests/TS/lint, produce report. Root integrates no overlapping edits.
 - [x] 3. Root updates Stratosphere learning/availability explanations and the authored browser-runner’s explicit Studio destination. Test relevant behavior; do not run alternate browser automation as a workaround.
 - [x] 4. Independently review exact changed boundaries and licensing; fix material findings, then full app tests, types and changed lint. 1,009 tests / 93 files pass. The authored panel is lazily loaded with a scoped retry, keeping font bytes out of the Garden entry path without adding an asynchronous export step.
 - [ ] 5. Commit/push exact source, preserve owner-only publication, verify deployed assets; record evidence and next source-aware trial-patch work without asserting North Star equivalence.

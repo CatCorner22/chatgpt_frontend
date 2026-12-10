@@ -29,3 +29,8 @@ jobs:
           npm exec --no -- playwright-core install --with-deps chromium
           node --input-type=module -e 'import { chromium } from "playwright-core"; console.log("CHROMIUM_PATH=" + chromium.executablePath())' >> "$GITHUB_ENV"
       - run: npm run test:protected-release
+      - name: Show formatter changes for the transfer patch
+        if: failure()
+        run: |
+          npm exec --no -- prettier --write scripts/source-trial-github.mjs src/lib/source-trial-package.ts src/test/source-trial-package.test.ts
+          git diff --no-color -- scripts/source-trial-github.mjs src/lib/source-trial-package.ts src/test/source-trial-package.test.ts

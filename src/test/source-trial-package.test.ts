@@ -241,7 +241,7 @@ describe("source trial package: actual ZIP and read-only recipient verifier", ()
         );
         const runBlock = (direction: "forward" | "rollback") => {
           const block = blocks.find((cmd) =>
-            cmd.includes(`apply "${f.bundle}/${direction}.patch"`),
+            cmd.includes(`github-trial.mjs patch ${direction} "${f.project}"`),
           );
           expect(block).toBeDefined();
           return spawnSync("sh", ["-c", block!], {
@@ -383,7 +383,7 @@ describe("source trial package: actual ZIP and read-only recipient verifier", ()
     const plan = await zip.file("focus-source-trial/TRIAL-PLAN.md")!.async("string");
     expect(plan).not.toMatch(/```sh|<script>|<img|\[click\]\(https:/);
     expect(plan).toContain("&lt;script&gt;");
-    expect(guide).toMatch(/git[^\n]+apply --check/);
+    expect(guide).toContain("github-trial.mjs check forward");
     expect(guide).toMatch(/point-in-time/);
     expect(guide).toMatch(/does not authenticate|not authenticate/);
     expect(guide).toMatch(/after.*rollback|rollback.*after/s);
@@ -692,6 +692,36 @@ describe("GitHub trial from a recipient's actual download", () => {
 });
 
 describe("portable source trial recipient checks", () => {
+  it("respects LF text policies and refuses an asset with a conflicting checkout rule", async () => {
+    const f = await fixture(files, "", true);
+    const { contract } = f.prepared;
+    if (contract.version !== 2) throw new Error("Expected portable assets");
+    const cli = (action: string, direction = "forward") =>
+      spawnSync(process.execPath, [join(f.bundle, "github-trial.mjs"), action, direction, f.project], {
+        encoding: "utf8",
+        env: isolatedChildEnv(),
+      });
+    expect(spawnSync("git", ["init", "-q", f.project], { env: isolatedChildEnv() }).status).toBe(0);
+    await writeFile(join(f.project, ".gitattributes"), "* text=auto eol=lf\n");
+    const assetFolder = dirname(join(f.project, contract.assets[0]!.path));
+    await mkdir(assetFolder, { recursive: true });
+    const rules = join(assetFolder, ".gitattributes");
+    await writeFile(rules, "*.woff2 text eol=crlf\n");
+    const start = await snapshot(f.project);
+    expect(cli("check").stderr).toMatch(/attribute/);
+    expect(cli("patch").status).not.toBe(0);
+    expect(await snapshot(f.project)).toEqual(start);
+    await rm(rules);
+    const result = cli("patch");
+    expect(result.status, result.stderr).toBe(0);
+    expect(verify(f.bundle, f.project, "after").status).toBe(0);
+    await writeFile(join(f.project, "unrelated.txt"), "New hours\n");
+    const undo = cli("patch", "rollback");
+    expect(undo.status, undo.stderr).toBe(0);
+    expect(verify(f.bundle, f.project).status).toBe(0);
+    expect(await readFile(join(f.project, "unrelated.txt"), "utf8")).toBe("New hours\n");
+  }, 30000);
+
   it("refuses occupied asset paths and symlinked ancestors before applying, including byte-identical customer files", async () => {
     const f = await fixture(files, "", true);
     const contract = f.prepared.contract;

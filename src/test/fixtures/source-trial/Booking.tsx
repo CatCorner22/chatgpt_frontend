@@ -10,6 +10,7 @@ export default function Booking({ requestBooking }: BookingProps) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
+  const hasFeedbackError = status === "invalid" || status === "failed";
 
   function changeEmail(event: ChangeEvent<HTMLInputElement>) {
     setEmail(event.target.value);
@@ -59,7 +60,12 @@ export default function Booking({ requestBooking }: BookingProps) {
         <button className={styles.action} type="submit" disabled={status === "pending"}>
           Book lesson
         </button>
-        <div id="booking-feedback" role="status" aria-live="polite">
+        <div
+          id="booking-feedback"
+          role="status"
+          aria-live="polite"
+          className={hasFeedbackError ? styles["error"] : styles.notice}
+        >
           {message}
         </div>
       </form>

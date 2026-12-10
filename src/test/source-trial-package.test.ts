@@ -50,6 +50,7 @@ const bundleFiles = [
   "AGENT-HANDOFF.md",
   "START-HERE.md",
   "TRIAL-PLAN.md",
+  "apply.mjs",
   "github-trial.mjs",
   "forward.patch",
   "rollback.patch",
@@ -240,7 +241,7 @@ describe("source trial package: actual ZIP and read-only recipient verifier", ()
         );
         const runBlock = (direction: "forward" | "rollback") => {
           const block = blocks.find((cmd) =>
-            cmd.includes(`apply "${f.bundle}/${direction}.patch"`),
+            cmd.includes(`github-trial.mjs patch ${direction} "${f.project}"`),
           );
           expect(block).toBeDefined();
           return spawnSync("sh", ["-c", block!], {
@@ -382,7 +383,7 @@ describe("source trial package: actual ZIP and read-only recipient verifier", ()
     const plan = await zip.file("focus-source-trial/TRIAL-PLAN.md")!.async("string");
     expect(plan).not.toMatch(/```sh|<script>|<img|\[click\]\(https:/);
     expect(plan).toContain("&lt;script&gt;");
-    expect(guide).toMatch(/git[^\n]+apply --check/);
+    expect(guide).toContain("github-trial.mjs check forward");
     expect(guide).toMatch(/point-in-time/);
     expect(guide).toMatch(/does not authenticate|not authenticate/);
     expect(guide).toMatch(/after.*rollback|rollback.*after/s);
@@ -691,6 +692,48 @@ describe("GitHub trial from a recipient's actual download", () => {
 });
 
 describe("portable source trial recipient checks", () => {
+  it("respects LF text policies and refuses an asset with a conflicting checkout rule", async () => {
+    const f = await fixture(files, "", true);
+    const { contract } = f.prepared;
+    if (contract.version !== 2) throw new Error("Expected portable assets");
+    const cli = (action: string, direction = "forward") =>
+      spawnSync(
+        process.execPath,
+        [join(f.bundle, "github-trial.mjs"), action, direction, f.project],
+        {
+          encoding: "utf8",
+          env: isolatedChildEnv(),
+        },
+      );
+    expect(spawnSync("git", ["init", "-q", f.project], { env: isolatedChildEnv() }).status).toBe(0);
+    await writeFile(join(f.project, ".gitattributes"), "* text=auto eol=lf\n");
+    const assetFolder = dirname(join(f.project, contract.assets[0]!.path));
+    await mkdir(assetFolder, { recursive: true });
+    const rules = join(assetFolder, ".gitattributes");
+    await writeFile(rules, "*.woff2 text eol=crlf\n");
+    const start = await snapshot(f.project);
+    expect(cli("check").stderr).toMatch(/attribute/);
+    expect(cli("patch").status).not.toBe(0);
+    expect(await snapshot(f.project)).toEqual(start);
+    await rm(rules);
+    // This bundled license has CRLF bytes. A blanket LF rule conflicts with its exact digest.
+    const underLf = await snapshot(f.project);
+    const rejected = cli("patch");
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toMatch(/ibm-plex-sans-[a-f0-9]+\.txt/);
+    expect(await snapshot(f.project)).toEqual(underLf);
+    // The owner of this fixture keeps vendor licenses byte-exact and React source LF.
+    await writeFile(join(f.project, ".gitattributes"), "* text=auto eol=lf\n*.txt -text -eol\n");
+    const result = cli("patch");
+    expect(result.status, result.stderr).toBe(0);
+    expect(verify(f.bundle, f.project, "after").status).toBe(0);
+    await writeFile(join(f.project, "unrelated.txt"), "New hours\n");
+    const undo = cli("patch", "rollback");
+    expect(undo.status, undo.stderr).toBe(0);
+    expect(verify(f.bundle, f.project).status).toBe(0);
+    expect(await readFile(join(f.project, "unrelated.txt"), "utf8")).toBe("New hours\n");
+  }, 30000);
+
   it("refuses occupied asset paths and symlinked ancestors before applying, including byte-identical customer files", async () => {
     const f = await fixture(files, "", true);
     const contract = f.prepared.contract;
@@ -766,4 +809,110 @@ describe("portable source trial recipient checks", () => {
     for (const file of files)
       expect(await readFile(join(f.project, file.path), "utf8")).toBe(file.content);
   });
+});
+
+describe("two-source recipient command", () => {
+  function transfer(bundle: string, project: string, action: string, runtime: string[] = []) {
+    return spawnSync(process.execPath, [...runtime, join(bundle, "apply.mjs"), action, project], {
+      encoding: "utf8",
+      timeout: 10_000,
+      env: isolatedChildEnv(),
+    });
+  }
+
+  it("round-trips exact CRLF and unterminated source bytes and retains unrelated work", async () => {
+    const source = files.map((file) => ({
+      ...file,
+      content: file.content
+        .trimEnd()
+        .replace("; export", ";\nexport")
+        .replaceAll("}.", "}\n.")
+        .replaceAll("\n", "\r\n"),
+    }));
+    const f = await fixture(source);
+    const original = await snapshot(f.project);
+    for (const phase of ["apply", "apply"]) {
+      const result = transfer(f.bundle, f.project, phase);
+      expect(result.status, result.stderr).toBe(0);
+    }
+    for (const file of f.prepared.files)
+      expect(await readFile(join(f.project, file.path))).toEqual(Buffer.from(file.after));
+    const additional = Buffer.from([0, 13, 10, 255]);
+    await writeFile(join(f.project, "unrelated.txt"), additional);
+    for (const phase of ["undo", "undo"]) {
+      const result = transfer(f.bundle, f.project, phase);
+      expect(result.status, result.stderr).toBe(0);
+    }
+    expect(await snapshot(f.project)).toEqual({ ...original, "unrelated.txt": digest(additional) });
+  });
+
+  it("keeps all project files on drift, an unrecorded partial pair, or a changed bundle", async () => {
+    const f = await fixture();
+    const [component, stylesheet] = f.prepared.files;
+    for (const state of ["mixed", "drift", "bundle"]) {
+      await writeFile(
+        join(f.project, component.path),
+        state === "mixed" ? component.after : component.before,
+      );
+      await writeFile(
+        join(f.project, stylesheet.path),
+        stylesheet.before + (state === "drift" ? "/* owner edit */\n" : ""),
+      );
+      if (state === "bundle") await writeFile(join(f.bundle, "START-HERE.md"), "changed");
+      const before = await snapshot(f.project);
+      expect(transfer(f.bundle, f.project, "apply").status).not.toBe(0);
+      expect(await snapshot(f.project)).toEqual(before);
+    }
+  });
+
+  it("retains a changed proposed file when undo would conflict, and declines font packs before mutation", async () => {
+    const f = await fixture();
+    expect(transfer(f.bundle, f.project, "apply").status).toBe(0);
+    const stylesheet = f.prepared.files[1];
+    await writeFile(join(f.project, stylesheet.path), stylesheet.after + "/* changed by owner */");
+    const changed = await snapshot(f.project);
+    expect(transfer(f.bundle, f.project, "undo").status).not.toBe(0);
+    expect(await snapshot(f.project)).toEqual(changed);
+    const font = await fixture(files, "", true);
+    const initial = await snapshot(font.project);
+    expect(transfer(font.bundle, font.project, "apply").status).not.toBe(0);
+    expect(await snapshot(font.project)).toEqual(initial);
+  });
+
+  it.each(["apply", "undo"])(
+    "resumes an interrupted %s from a partially written second source",
+    async (action) => {
+      const f = await fixture();
+      if (action === "undo") expect(transfer(f.bundle, f.project, "apply").status).toBe(0);
+      // Instrument only this test child. Stop halfway through writing the second source.
+      const hook = join(f.base, "interrupt.cjs");
+      await writeFile(
+        hook,
+        [
+          'const fs = require("node:fs/promises");',
+          'const { basename } = require("node:path");',
+          'const { O_EXCL } = require("node:fs").constants;',
+          "const open = fs.open;",
+          "fs.open = async (path, flags, ...rest) => {",
+          "  const handle = await open(path, flags, ...rest);",
+          '  if (basename(path) === "Booking.module.css" && typeof flags === "number" && (flags & O_EXCL)) {',
+          "    const write = handle.write.bind(handle);",
+          "    handle.write = async (bytes, offset, length, pos) => { await write(bytes, offset, Math.ceil(length / 2), pos); process.exit(73); };",
+          "  }",
+          "  return handle;",
+          "};",
+          'require("node:module").syncBuiltinESMExports();',
+        ].join("\n"),
+      );
+      expect(transfer(f.bundle, f.project, action, ["--require", hook]).status).toBe(73);
+      expect(transfer(f.bundle, f.project, action === "apply" ? "undo" : "apply").status).not.toBe(
+        0,
+      );
+      const result = transfer(f.bundle, f.project, action);
+      expect(result.status, result.stderr).toBe(0);
+      expect(verify(f.bundle, f.project, action === "apply" ? "after" : "before").status).toBe(0);
+      expect(await readdir(f.project)).toEqual(expect.arrayContaining(["src", "unrelated.txt"]));
+      expect((await readdir(f.project)).length).toBe(2);
+    },
+  );
 });

@@ -1,7 +1,16 @@
 // Distributed in the Focus source proposal. Requires Node 22.12+, Git, and (for sharing) gh.
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,10 +40,11 @@ const env = {
   GIT_ATTR_NOSYSTEM: "1",
 };
 
-function run(tool, args, cwd, message) {
+function run(tool, args, cwd, message, input) {
   const result = spawnSync(tool, args, {
     cwd,
     env,
+    input,
     timeout: 90_000,
     maxBuffer: 2 * 1024 * 1024,
     windowsHide: true,
@@ -42,7 +52,7 @@ function run(tool, args, cwd, message) {
   ensure(!result.error && result.status === 0, message);
   return result.stdout;
 }
-function git(cwd, args, message, shareWithGitHub = false) {
+function git(cwd, args, message, shareWithGitHub = false, input) {
   // A regular file used as hooksPath cannot contain any executable hooks.
   return run(
     "git",
@@ -57,10 +67,15 @@ function git(cwd, args, message, shareWithGitHub = false) {
       "core.hooksPath=" + join(bundle, "verify.mjs"),
       "-c",
       "core.fsmonitor=false",
+      "-c",
+      "core.autocrlf=false",
+      "-c",
+      "core.eol=lf",
       ...args,
     ],
     cwd,
     message,
+    input,
   );
 }
 const txt = (bytes) => bytes.toString("utf8").trimEnd();
@@ -96,6 +111,103 @@ function verify(project, direction) {
       " snapshots. Stop and inspect.",
   );
 }
+const byteAttributes = ["text", "crlf", "eol", "ident", "working-tree-encoding", "filter"];
+const inactive = (value) => value === "unspecified" || value === "unset";
+
+function checkByteAttributes(project, prefix, contract) {
+  const sources = contract.files.map((f) => [f.path, join(project, f.path)]);
+  const assets = (contract.assets ?? []).map((a) => [
+    a.path,
+    join(bundle, "assets", basename(a.path)),
+  ]);
+  const inputs = [...sources, ...assets];
+  const paths = inputs.map(([path]) => path);
+  const records = git(
+    project,
+    [...prefix, "check-attr", "-z", ...byteAttributes, "--", ...paths],
+    "Git could not read the effective attributes for the trial files.",
+  )
+    .toString("utf8")
+    .split("\0");
+  ensure(
+    records.pop() === "" && records.length === 3 * byteAttributes.length * paths.length,
+    "Git returned incomplete attribute information.",
+  );
+  const policy =
+    "A Git attribute would transform the trial bytes. Keep the project's policy and choose inherited typography or a developer-reviewed integration.";
+  const values = new Map(paths.map((path) => [path, {}]));
+  for (let i = 0; i < records.length; i += 3) {
+    const [path, attr, value] = records.slice(i, i + 3);
+    ensure(
+      values.has(path) && byteAttributes.includes(attr),
+      "Git returned an unexpected attribute.",
+    );
+    values.get(path)[attr] = value;
+  }
+  for (const [path, file] of inputs) {
+    const attrs = values.get(path);
+    ensure(
+      byteAttributes.every((a) => Object.hasOwn(attrs, a)),
+      "Git omitted a trial attribute.",
+    );
+    ensure(
+      ["filter", "working-tree-encoding", "ident", "crlf"].every((a) => inactive(attrs[a])),
+      policy,
+    );
+    ensure(inactive(attrs.eol) || attrs.eol === "lf", policy);
+    ensure(inactive(attrs.text) || attrs.text === "auto" || attrs.text === "set", policy);
+    if (inactive(attrs.text) && inactive(attrs.eol)) continue;
+    const bytes = readFileSync(file);
+    const digest = (option) =>
+      txt(git(project, [...prefix, "hash-object", option, "--stdin"], policy, false, bytes));
+    ensure(digest("--no-filters") === digest("--path=" + path), path + ": " + policy);
+  }
+}
+
+function localPatch(args, checkOnly) {
+  const [direction, root] = args;
+  ensure(
+    args.length === 2 && ["forward", "rollback"].includes(direction),
+    "Supply forward or rollback and the path of the isolated project.",
+  );
+  const project = resolve(root);
+  const before = direction === "forward" ? "before" : "after";
+  const after = direction === "forward" ? "after" : "before";
+  verify(project, before);
+  const contract = JSON.parse(contractBytes());
+  const existing = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    cwd: project,
+    env,
+    windowsHide: true,
+    timeout: 10000,
+  });
+  ensure(!existing.error, "Git is required for this transfer.");
+  const inWorktree = existing.status === 0 && txt(existing.stdout) === "true";
+  ensure(inWorktree || !existsSync(join(project, ".git")), "Git could not read this checkout.");
+  if (inWorktree) checkByteAttributes(project, [], contract);
+  // A private empty index keeps project-relative path handling identical in plain folders
+  // and nested checkouts. Owner index entries and project Git settings stay untouched.
+  const temp = mkdtempSync(join(realpathSync(tmpdir()), "focus-git-"));
+  try {
+    git(temp, ["init", "--bare", "--template=", "."], "Git could not prepare a local index.");
+    const prefix = ["--git-dir=" + temp, "--work-tree=" + project];
+    checkByteAttributes(project, prefix, contract);
+    const patch = join(bundle, direction + ".patch");
+    git(project, [...prefix, "apply", "--check", patch], "The exact Git patch is not applicable.");
+    if (checkOnly) {
+      console.log("Verified the files and the " + direction + " patch.");
+      return;
+    }
+    verify(project, before);
+    if (inWorktree) checkByteAttributes(project, [], contract);
+    checkByteAttributes(project, prefix, contract);
+    git(project, [...prefix, "apply", patch], "Git could not apply this trial.");
+    verify(project, after);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 const contractBytes = () => readFileSync(join(bundle, "trial-contract.json"));
 function verifyCommit(project, state) {
   verify(project, "after");
@@ -500,7 +612,8 @@ function publish(args) {
 }
 try {
   const [action, ...args] = process.argv.slice(2);
-  if (action === "prepare") prepare(args);
+  if (action === "check" || action === "patch") localPatch(args, action === "check");
+  else if (action === "prepare") prepare(args);
   else if (action === "publish") publish(args);
   else
     throw new Error(

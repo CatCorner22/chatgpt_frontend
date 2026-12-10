@@ -1,3 +1,5 @@
+import type { State } from "./studio-state";
+
 /** Shared by the renderer, saved-state migration, and the composition picker. */
 export const PAGE_COMPOSITIONS = [
   {
@@ -35,6 +37,47 @@ export const PAGE_COMPOSITIONS = [
 ] as const;
 
 export type PageComposition = (typeof PAGE_COMPOSITIONS)[number]["id"];
+
+const taskLabel = /^(?:(?:main|primary|visitor|user|customer)\s+)*(?:task|goal)\s*:\s*/i;
+const visitorAction =
+  /^(?:(?:visitors?|readers?|users?|customers?|people)\s+(?:need to|want to|should|must|can)|(?:help|let)\s+(?:visitors?|readers?|users?|customers?|people))\s+/i;
+
+function taskComposition(task: string): PageComposition {
+  if (/^compare\b/i.test(task)) return "comparison";
+  if (/^read\s+\S|^learn\s+(?:how|about|to|from)\b/i.test(task)) return "editorial";
+  return "studio";
+}
+
+/** Only a fresh authored website receives a starting recommendation. */
+export function initialBriefComposition({
+  brief,
+  purpose,
+  integration,
+  page,
+  content,
+  libraryId,
+}: Pick<
+  State,
+  "brief" | "purpose" | "integration" | "page" | "content" | "libraryId"
+>): PageComposition {
+  if (libraryId || content || page.composition !== "studio") return page.composition;
+  if (integration !== "new" || purpose.experience === "app") return "studio";
+  if (purpose.goal) return purpose.goal === "read and learn" ? "editorial" : "studio";
+
+  const sentences = brief
+    .split(/[.!?;\n]+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const markedTasks = sentences.flatMap((sentence) => {
+    const task = sentence.replace(taskLabel, "").replace(visitorAction, "");
+    return task === sentence ? [] : [task.replace(/^(?:to\s+)?(?:be able to\s+)?/i, "")];
+  });
+  // A labelled goal outranks background copy. Multiple different goals need an owner decision.
+  const tasks = markedTasks.length ? markedTasks : sentences.slice(0, 1);
+  const recommendations = new Set(tasks.map(taskComposition));
+  const [onlyRecommendation] = recommendations;
+  return recommendations.size === 1 && onlyRecommendation ? onlyRecommendation : "studio";
+}
 
 export function isPageComposition(value: unknown): value is PageComposition {
   return PAGE_COMPOSITIONS.some((choice) => choice.id === value);

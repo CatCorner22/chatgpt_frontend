@@ -1,4 +1,5 @@
 import { DEFAULT_PAGE_SETTINGS } from "@/lib/page-settings";
+import { initialBriefComposition } from "@/lib/page-compositions";
 import { StudioWelcome, StarterCollection } from "@/components/StudioWelcome";
 import { AI_SPENDING_ENABLED } from "@/lib/ai-policy";
 import { hasCloudBackend } from "@/lib/runtime-config";
@@ -59,7 +60,7 @@ export function Brief({ s, update }: StudioStageProps) {
       update({
         stage: "directions",
         content: r.content,
-        page: { ...DEFAULT_PAGE_SETTINGS },
+        page: { ...DEFAULT_PAGE_SETTINGS, composition: initialBriefComposition(s) },
         directions: r.directions,
         aiCalls: s.aiCalls + (AI_SPENDING_ENABLED && hasCloudBackend() ? 1 : 0),
         cache: {},

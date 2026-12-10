@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import applySource from "../../scripts/source-trial-apply.mjs?raw";
 import githubTrialSource from "../../scripts/source-trial-github.mjs?raw";
 import verifierSource from "../../scripts/source-trial-verify.mjs?raw";
 import { markdownText } from "./design";
@@ -26,15 +27,14 @@ async function sha256(value: string) {
 // check gates the next command, including the last check before a file write.
 function manualPatchCommands(direction: "forward" | "rollback") {
   const project = '"/absolute/path/to/isolated-project"';
-  const patch = `"/absolute/path/to/focus-source-trial/${direction}.patch"`;
   const before = direction === "forward" ? "before" : "after";
   const after = direction === "forward" ? "after" : "before";
   const verify = (phase: string) => `node verify.mjs ${phase} ${project}`;
   return [
     verify(before),
-    `git -C ${project} apply --check ${patch}`,
+    `node github-trial.mjs check ${direction} ${project}`,
     verify(before),
-    `git -C ${project} apply ${patch}`,
+    `node github-trial.mjs patch ${direction} ${project}`,
     verify(after),
   ].join(" &&\n");
 }
@@ -88,7 +88,7 @@ node verify.mjs before "/absolute/path/to/isolated-project"
 3. Both whole-file hashes and bundle integrity must pass. A mismatch means stop. Inspect the complete forward.patch: exactly the two contract paths, expected visual changes, preserved content and behavior. Separately run Git's applicability check from your terminal:
 
 \`\`\`sh
-git -C "/absolute/path/to/isolated-project" apply --check "/absolute/path/to/focus-source-trial/forward.patch"
+node github-trial.mjs check forward "/absolute/path/to/isolated-project"
 \`\`\`
 
 4. Git's dry run checks applicability, not full-file identity. The verifier is a point-in-time check, not an atomic application guard. Re-run the before verification after reviewing or changing files and immediately before applying. Keep editors, formatters and other writers paused. If anything changes between verification and application, stop and recheck. Do not use partial application, fuzzy matching, three-way merge, relaxed whitespace or unsafe paths to bypass a refusal.
@@ -106,7 +106,7 @@ The after hashes are required before rollback. From the bundle folder, run the a
 
 \`\`\`sh
 node verify.mjs after "/absolute/path/to/isolated-project"
-git -C "/absolute/path/to/isolated-project" apply --check "/absolute/path/to/focus-source-trial/rollback.patch"
+node github-trial.mjs check rollback "/absolute/path/to/isolated-project"
 \`\`\`
 
 If either touched file changed later, stop for selective review, even when Git could find matching patch context. Do not overwrite those later changes. Recheck after hashes immediately before a manual inverse application. The same point-in-time limitation applies.
@@ -146,7 +146,7 @@ node verify.mjs before "/absolute/path/to/isolated-project"
 3. Require bundle integrity and both exact preimage hashes. Inspect the complete forward patch and run its fixed applicability check:
 
 \`\`\`sh
-git -C "/absolute/path/to/isolated-project" apply --check "/absolute/path/to/focus-source-trial/forward.patch"
+node github-trial.mjs check forward "/absolute/path/to/isolated-project"
 \`\`\`
 
 4. A mismatch is a stop, not an invitation to adapt the patch. Do not use fuzzy, partial, three-way or whitespace-relaxed application. Recheck before hashes immediately before applying the exact forward patch, after any edits or review. Verification is point-in-time, not an atomic write guard; pause concurrent writers. Apply only if the user's existing instructions authorize this local trial:
@@ -281,6 +281,31 @@ CSS Modules reduce class-name collisions; they do not isolate inherited values, 
 `;
 }
 
+function localRecipientGuide(withAssets: boolean) {
+  if (withAssets)
+    return "\n## Applying this font trial\n\nThe local Git helper checks conversion rules on each recorded path. It applies the source and font changes together with byte-preserving settings. The two-source apply.mjs command accepts trials with inherited typography.\n";
+  return `
+## Apply or undo in an existing isolated checkout
+
+After reviewing both patches and confirming your baseline, you can run the following commands from the extracted bundle. Use a trusted Node 22.12+ installation. Keep the bundle outside the project. Choose one apply workflow and pause other writers while it runs.
+
+\`\`\`sh
+node verify.mjs before "/absolute/path/to/isolated-project"
+node apply.mjs apply "/absolute/path/to/isolated-project"
+node verify.mjs after "/absolute/path/to/isolated-project"
+\`\`\`
+
+Use your normal build and task checks to evaluate the result. To restore both recorded originals while retaining unrelated edits:
+
+\`\`\`sh
+node apply.mjs undo "/absolute/path/to/isolated-project"
+node verify.mjs before "/absolute/path/to/isolated-project"
+\`\`\`
+
+The command checks all bundle files, reconstructs both complete output files in memory and verifies their exact byte digests before changing source. It accepts regular files on one local filesystem. Repeating a completed command verifies its state. If interrupted, rerun the same command with the same bundle and project. A conflicting edit stops the operation. Preserve your copy and inspect it before continuing. A temporary recovery directory may remain after interruption. The command uses Node built-ins without running, installing or publishing the project.
+`;
+}
+
 function returnInstructions(prepared: PreparedSourceTrial) {
   // Core integrity validation has already checked these paths' conservative grammar.
   // Inline code preserves their exact spelling without turning them into commands.
@@ -342,12 +367,15 @@ export async function buildSourceTrialPackage(
     throw new Error("The GitHub trial helper is unavailable. Reload Focus and retry.");
   const v2 = prepared.contract.version === 2 ? v2Guide(prepared) : null;
   const contents: Record<string, string> = {
+    "apply.mjs": applySource,
     "github-trial.mjs": githubTrialSource.replace(baseMarker, JSON.stringify(base || null)),
     "forward.patch": prepared.patch,
     "rollback.patch": prepared.inversePatch,
     "trial-contract.json": `${JSON.stringify(prepared.contract, null, 2)}\n`,
-    "AGENT-HANDOFF.md": (v2 ?? agentHandoff) + returnInstructions(prepared),
-    "START-HERE.md": (v2 ?? startHere) + returnInstructions(prepared),
+    "AGENT-HANDOFF.md":
+      (v2 ?? agentHandoff) + localRecipientGuide(assets.length > 0) + returnInstructions(prepared),
+    "START-HERE.md":
+      (v2 ?? startHere) + localRecipientGuide(assets.length > 0) + returnInstructions(prepared),
     "TRIAL-PLAN.md":
       trialPlan(prepared, context) +
       (base ? "\nOwner-selected GitHub baseline: `" + base + "`.\n" : ""),

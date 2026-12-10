@@ -148,6 +148,7 @@ describe("Optional source trial", () => {
         target: { value: runtime },
       });
       expect(screen.queryByLabelText("Page file (.tsx)")).toBeNull();
+      expect(screen.queryByText("Which React pages can I try?")).toBeNull();
       expect(screen.getByText(/first source-change format supports React with Vite/)).toBeVisible();
     }
     expect(operations.package).not.toHaveBeenCalled();
@@ -170,6 +171,9 @@ describe("Optional source trial", () => {
     const xhr = vi.spyOn(XMLHttpRequest.prototype, "send");
     render(<SourceTrialPanel {...props()} />);
     await chooseFiles();
+    fireEvent.click(screen.getByText("Which React pages can I try?"));
+    expect(screen.getByText("hasError ? styles.error : styles.notice")).toBeVisible();
+    expect(screen.queryByText("Apply, check and undo in a local preview")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Check whether this page is supported" }));
     expect(screen.getByText("Book a class")).toBeVisible();
     expect(screen.getByText("Reserve a place")).toBeVisible();
@@ -177,6 +181,10 @@ describe("Optional source trial", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /These are the page parts/ }));
     fireEvent.click(screen.getByRole("button", { name: "Prepare proposed edits" }));
     await screen.findByRole("button", { name: "Download proposed code change" });
+    fireEvent.click(screen.getByText("Apply, check and undo in a local preview"));
+    expect(screen.getByText('node apply.mjs apply "../preview"')).toBeVisible();
+    expect(screen.getByText('node verify.mjs after "../preview"')).toBeVisible();
+    expect(screen.getByText('node apply.mjs undo "../preview"')).toBeVisible();
     const changes = screen.getByRole("region", { name: "Declared style changes" });
     expect(within(changes).getByText("#112233")).toBeVisible();
     expect(
@@ -255,6 +263,10 @@ describe("Optional source trial", () => {
     await screen.findByRole("button", { name: "Download proposed code change" });
     fireEvent.click(screen.getByText(/Included fonts and licenses/));
     expect(screen.getAllByText(/\.woff2$/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText("Apply, check and undo in a local preview"));
+    expect(screen.getByText(/This trial adds fonts and licenses/)).toBeVisible();
+    expect(screen.getByText(/To undo the source edits and added assets/)).toBeVisible();
+    expect(screen.queryByText(/node apply\.mjs/)).toBeNull();
     expect(screen.getAllByText(/\.txt$/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/replaces the compact class picker/)).toBeVisible();
     fireEvent.click(screen.getByText("Check files returned by your coding assistant"));

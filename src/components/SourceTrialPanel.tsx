@@ -443,10 +443,27 @@ export function SourceTrialPanel({
       )}
       {runtime === "vite" && (
         <>
-          <p className="text-sm text-muted-foreground">
-            This is your description of the setup. Two files can identify a supported source shape;
-            they cannot establish whole-project compatibility.
-          </p>
+          <details className="text-sm">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium">
+              Which React pages can I try?
+            </summary>
+            <p>
+              Choose one Vite page written in TSX and the CSS module it imports. The default export
+              can be a named function or a top-level const arrow. The component must return one JSX
+              tree synchronously. Its wrapper, <code>h1</code>, supporting paragraph and primary
+              link or submit button each need their own fixed local class. Both{" "}
+              <code>styles.title</code> and <code>styles["title"]</code> work for named classes.
+            </p>
+            <p className="mt-2">
+              A feedback message can switch between two other classes defined in the same CSS
+              module. Use a <code>div</code>, <code>span</code> or <code>small</code> without nested
+              elements, with <code>role="status"</code> or <code>role="alert"</code>. For example,{" "}
+              <code>hasError ? styles.error : styles.notice</code> keeps its original behavior. The
+              condition can also compare a state name to a string with <code>===</code> or{" "}
+              <code>!==</code>. Computed class names, helper calls and conditional JSX need
+              developer review.
+            </p>
+          </details>
           <p className="text-sm">
             Files are read in this tab only. Choose files without secrets or customer records.
             Closing this panel or leaving this step clears the selected source; keep your originals.
@@ -740,11 +757,61 @@ export function SourceTrialPanel({
                   : "Download proposed code change"}
               </Button>
               <p className="text-sm text-muted-foreground">
-                Give focus-source-trial-proposal.zip to your coding assistant or developer. It
-                includes your trial plan, private source excerpts, exact edits, GitHub branch
-                helper, and checks and stop conditions in AGENT-HANDOFF.md. It is not a public
-                website package, test certificate or release approval.
+                Share focus-source-trial-proposal.zip privately with the person trying the edits. It
+                contains source excerpts and the trial plan.
               </p>
+              <details className="text-sm">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium">
+                  Apply, check and undo in a local preview
+                </summary>
+                <p>
+                  Extract the ZIP outside the project and open a terminal in its{" "}
+                  <code>focus-source-trial</code> folder. Use Node.js 22.12 or newer. Replace{" "}
+                  <code>../preview</code> with the path to a separate working copy. Run each command
+                  on its own.
+                </p>
+                <ol className="mt-3 list-decimal space-y-3 pl-5">
+                  <li>
+                    Check the starting files. Stop on a mismatch and review the files.
+                    <code className="block break-words">node verify.mjs before "../preview"</code>
+                  </li>
+                  <li>
+                    {assets.length > 0 ? (
+                      <>
+                        This trial adds fonts and licenses. Follow “Manual application” in{" "}
+                        <code>START-HERE.md</code> to apply the complete Git patch.
+                      </>
+                    ) : (
+                      <>
+                        Apply the two reviewed source edits.
+                        <code className="block break-words">node apply.mjs apply "../preview"</code>
+                        If interrupted, rerun the same command.
+                      </>
+                    )}
+                  </li>
+                  <li>
+                    Check the edited files, open the preview and try the task in{" "}
+                    <code>TRIAL-PLAN.md</code>. Record what happens on success and on retry.
+                    <code className="block break-words">node verify.mjs after "../preview"</code>
+                  </li>
+                  <li>
+                    {assets.length > 0 ? (
+                      <>
+                        To undo the source edits and added assets, follow “Selective undo” in{" "}
+                        <code>START-HERE.md</code>.
+                      </>
+                    ) : (
+                      <>
+                        To undo the two trial edits, run the command below. If either file has since
+                        changed, stop and review it.
+                        <code className="block break-words">node apply.mjs undo "../preview"</code>
+                      </>
+                    )}
+                    Check the restored files and try the original task again.
+                    <code className="block break-words">node verify.mjs before "../preview"</code>
+                  </li>
+                </ol>
+              </details>
               <label htmlFor={`${id}-kickoff`} className="block text-sm font-medium">
                 Message to include with the proposal
               </label>

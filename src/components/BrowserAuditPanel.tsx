@@ -6,6 +6,7 @@ import {
   auditCounts,
   auditScreenshotName,
   MAX_BROWSER_AUDIT_BYTES,
+  ownerCopyObservation,
   parseBrowserAudit,
   phoneLabObservations,
   type BrowserAudit,
@@ -33,13 +34,22 @@ export function BrowserAuditPanel() {
   const inputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
   const scenario = report?.scenarios.find((item) => item.id === scenarioId);
+  const ownerCopy = report && ownerCopyObservation(report);
+  const failureCount = (report?.summary.failureCount ?? 0) + Number(ownerCopy?.status === "fails");
+  const unknownCount =
+    (report?.summary.unknownCount ?? 0) + Number(ownerCopy?.status === "could-not-measure");
   const mobile = phoneLabObservations(scenario);
   const findings = useMemo(() => {
     const selected = (scenario?.findings ?? []).filter(
       (finding) =>
         filter === "all" || finding.status === "fails" || finding.status === "could-not-measure",
     );
-    const order = { fails: 0, "could-not-measure": 1, holds: 2, "not-applicable": 3 };
+    const order = {
+      fails: 0,
+      "could-not-measure": 1,
+      holds: 2,
+      "not-applicable": 3,
+    };
     return [...selected].sort((a, b) => order[a.status] - order[b.status]);
   }, [scenario, filter]);
 
@@ -149,6 +159,17 @@ export function BrowserAuditPanel() {
             screenshots alongside it for visual review. Importing reads the local file only; it
             never visits the reported address or loads screenshot paths.
           </p>
+          <p className="mt-3 leading-relaxed text-muted-foreground">
+            To check an authored export against the approved wording, save the{" "}
+            <code>focus-content-v1</code> JSON block from its original design handoff. Run the file
+            check with both inputs.
+          </p>
+          <pre className="my-3 whitespace-pre-wrap break-all rounded-md border border-border bg-card p-4 text-xs leading-6">
+            <code>
+              npm run audit:browser -- --file index.html --expected-content approved-copy.json --out
+              artifacts/copy-review
+            </code>
+          </pre>
         </div>
       </details>
       {error && (
@@ -177,10 +198,9 @@ export function BrowserAuditPanel() {
               </div>
               <p role="status" className="text-sm tabular-nums">
                 {report.summary.scenarioCount}{" "}
-                {report.summary.scenarioCount === 1 ? "scenario" : "scenarios"} ·{" "}
-                {report.summary.failureCount}{" "}
-                {report.summary.failureCount === 1 ? "finding needs" : "findings need"} attention ·{" "}
-                {report.summary.unknownCount} not measured
+                {report.summary.scenarioCount === 1 ? "scenario" : "scenarios"} · {failureCount}{" "}
+                {failureCount === 1 ? "finding needs" : "findings need"} attention · {unknownCount}{" "}
+                not measured
               </p>
             </div>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
@@ -193,6 +213,24 @@ export function BrowserAuditPanel() {
                 key={`${report.startedAt}:${report.entryHtml.sha256}`}
                 entry={report.entryHtml}
               />
+            )}
+            {ownerCopy && (
+              <section
+                aria-label="Approved copy comparison"
+                className="mt-5 border-l-2 border-border pl-4"
+              >
+                <h4 className="font-medium">Approved copy comparison</h4>
+                <p className="mt-1 text-sm">
+                  <strong>{STATUS[ownerCopy.status]}.</strong> {ownerCopy.measured}
+                </p>
+                {ownerCopy.ownerDigest && (
+                  <BrowserAuditFileMatch
+                    key={ownerCopy.ownerDigest}
+                    kind="owner-copy"
+                    entry={{ sha256: ownerCopy.ownerDigest }}
+                  />
+                )}
+              </section>
             )}
           </div>
 

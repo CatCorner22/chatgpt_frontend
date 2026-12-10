@@ -29,3 +29,9 @@ jobs:
           npm exec --no -- playwright-core install --with-deps chromium
           node --input-type=module -e 'import { chromium } from "playwright-core"; console.log("CHROMIUM_PATH=" + chromium.executablePath())' >> "$GITHUB_ENV"
       - run: npm run test:protected-release
+      - name: Publish the tested River Kiln example
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Focus-River-Kiln-Example
+          path: artifacts/booking-rehearsal/river-kiln-colleague-kit.zip
+          if-no-files-found: error

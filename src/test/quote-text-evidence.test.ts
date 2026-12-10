@@ -64,15 +64,19 @@ describe("authored quotation evidence identity", () => {
   });
 
   it.each([
-    { input: sparse, revision: "content-flow-v1" },
-    { input: staticProduct, revision: "product-details-v1" },
+    { input: sparse, revision: "content-flow-v1", overview: {} },
+    {
+      input: staticProduct,
+      revision: "product-details-v1",
+      overview: { authoredProductOverviewRevision: "product-overview-v1" },
+    },
   ] as const)(
     "keeps the existing $revision output revision independently when quotation output changes",
-    ({ input, revision }) => {
+    ({ input, revision, overview }) => {
       const before = priorArtifact(input, revision);
       const previous = reviewed(before);
       const current = buildStudioLaunchArtifact(input);
-      expect(current).toEqual(withQuoteRevision(before));
+      expect(current).toEqual(withQuoteRevision({ ...before, ...overview }));
       expect(revisit(previous, current).details).toEqual(EMPTY_LAUNCH);
     },
   );
@@ -100,14 +104,24 @@ describe("authored quotation evidence identity", () => {
     expect(revisit(previous, current).details).toEqual(previous[0]!.details);
   });
 
-  it("retains current evidence without changing the saved state, work hash, or design ID", () => {
+  it("invalidates the v20 Product receipt once and retains its quote, work hash and design ID", () => {
     const savedState = JSON.stringify(staticProduct);
     const previousWork = workHash(staticProduct);
     const publicId = designId(staticProduct.tokens);
-    const previous = reviewed(
-      withQuoteRevision(priorArtifact(staticProduct, "product-details-v1")),
-    );
+    const detailArtifact = priorArtifact(staticProduct, "product-details-v1");
+    const v20 = withQuoteRevision(detailArtifact);
+    const overviewArtifact = {
+      ...detailArtifact,
+      authoredProductOverviewRevision: "product-overview-v1",
+    };
+    const expected = withQuoteRevision(overviewArtifact);
     const current = buildStudioLaunchArtifact(staticProduct);
+    expect(current).toEqual(expected);
+    const oldReceipt = reviewed(v20);
+    expect(revisit(oldReceipt, current).details).toEqual(EMPTY_LAUNCH);
+    expect(launchFingerprint(tokens, current)).not.toBe(oldReceipt[0]!.fingerprint);
+
+    const previous = reviewed(expected);
     const next = revisit(previous, current);
     expect(next.details).toEqual(previous[0]!.details);
     expect(next.fingerprint).toBe(previous[0]!.fingerprint);
@@ -115,5 +129,6 @@ describe("authored quotation evidence identity", () => {
     expect(workHash(staticProduct)).toBe(previousWork);
     expect(designId(staticProduct.tokens)).toBe(publicId);
     expect(staticProduct.page).not.toHaveProperty("authoredQuoteRevision");
+    expect(staticProduct.page).not.toHaveProperty("authoredProductOverviewRevision");
   });
 });

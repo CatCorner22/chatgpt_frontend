@@ -7,6 +7,11 @@ import { readFile, writeFile, mkdir, stat, realpath } from "node:fs/promises";
 import { dirname, resolve, relative, extname, basename, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, usage, urlAllowed } from "./audit/options.mjs";
+import {
+  compareOwnerContent,
+  observeAuthoredContent,
+  parseExpectedContent,
+} from "./audit/frozen-file.mjs";
 import { validateActions, runActions } from "./audit/actions.mjs";
 import { runWidthSweep } from "./audit/width-sweep.mjs";
 import {
@@ -97,8 +102,9 @@ export async function loadChecks() {
 }
 
 /** Serves only the chosen file's directory, with no traversal or hidden-file access. */
-export async function serveLocalFile(input) {
+export async function serveLocalFile(input, privateFile = null) {
   const file = await realpath(resolve(input));
+  const privatePath = privateFile ? await realpath(resolve(privateFile)) : null;
   if (![".html", ".htm"].includes(extname(file).toLowerCase()))
     throw new Error("--file must name an HTML file.");
   const info = await stat(file);
@@ -155,7 +161,12 @@ export async function serveLocalFile(input) {
       }
       const requested = await realpath(resolve(root, `.${pathname}`));
       const rel = relative(root, requested);
-      if (rel === ".." || rel.startsWith(`..${sep}`) || !mime[extname(requested).toLowerCase()]) {
+      if (
+        (privatePath && relative(privatePath, requested) === "") ||
+        rel === ".." ||
+        rel.startsWith(`..${sep}`) ||
+        !mime[extname(requested).toLowerCase()]
+      ) {
         response.writeHead(403);
         response.end();
         return;
@@ -190,7 +201,16 @@ export async function serveLocalFile(input) {
   };
 }
 
-async function auditScenario(browser, config, scenario, checks, targetUrl, actionPlan, baseline) {
+async function auditScenario(
+  browser,
+  config,
+  scenario,
+  checks,
+  targetUrl,
+  actionPlan,
+  baseline,
+  collectOwnerCopy,
+) {
   const context = await browser.newContext({
     viewport: scenario.viewport,
     reducedMotion: scenario.preferences.reducedMotion,
@@ -285,6 +305,16 @@ async function auditScenario(browser, config, scenario, checks, targetUrl, actio
     }
     await page.waitForTimeout(config.settleMs);
     let mobileTiming = null;
+    // Capture the original document before a supplied walk can navigate or edit it.
+    if (collectOwnerCopy && !navigationError && page.url() === targetUrl) {
+      let observed = null;
+      try {
+        observed = await realm.call(observeAuthoredContent);
+      } catch {
+        // A failed or oversized observation leaves the copy comparison unmeasured.
+      }
+      collectOwnerCopy(observed);
+    }
     if (mobileProfileApplied && !navigationError) {
       try {
         mobileTiming = {
@@ -524,6 +554,27 @@ async function auditScenario(browser, config, scenario, checks, targetUrl, actio
 
 export async function runAudit(config) {
   const startedAt = new Date().toISOString();
+  let expectedContent = null;
+  let expectedContentSha256 = null;
+  let sourcePath = null;
+  if (config.expectedContent) {
+    if (!config.file || config.url) throw new Error("--expected-content requires a local --file.");
+    sourcePath = await realpath(resolve(config.expectedContent));
+    const sourceInfo = await stat(sourcePath);
+    const limit = 16 * 1024 * 1024;
+    if (!sourceInfo.isFile() || sourceInfo.size > limit)
+      throw new Error("The expected owner content must be a regular file of at most 16 MB.");
+    const bytes = await readFile(sourcePath);
+    if (bytes.length > limit) throw new Error("The expected owner content exceeds 16 MB.");
+    let record;
+    try {
+      record = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, ""));
+    } catch {
+      throw new Error("--expected-content must contain valid JSON.");
+    }
+    expectedContent = parseExpectedContent(record);
+    expectedContentSha256 = createHash("sha256").update(bytes).digest("hex");
+  }
   const checks = await loadChecks();
   const actionPlan = config.actions
     ? validateActions(JSON.parse(await readFile(resolve(config.actions), "utf8")))
@@ -533,11 +584,12 @@ export async function runAudit(config) {
   const out = resolve(config.out);
   await mkdir(out, { recursive: true });
   try {
-    if (config.file) server = await serveLocalFile(config.file);
+    if (config.file) server = await serveLocalFile(config.file, sourcePath);
     const targetUrl = server?.url ?? config.url;
     if (!targetUrl) throw new Error("Choose --url or --file.");
     browser = await launchChromium(config.executable);
     const scenarios = [];
+    let observedOwnerCopy = null;
     for (const scenario of SCENARIOS) {
       const baseline = scenarios.find((entry) => entry.id === "tablet-768")?.observations;
       const result = await auditScenario(
@@ -548,17 +600,35 @@ export async function runAudit(config) {
         targetUrl,
         actionPlan,
         baseline,
+        expectedContent && scenario.id === "tablet-768"
+          ? (observed) => {
+              observedOwnerCopy = observed;
+            }
+          : undefined,
       );
       scenarios.push(result);
       console.log(
         `${scenario.id}: ${result.findings.filter((finding) => finding.status === "fails").length} failed, ${result.findings.filter((finding) => finding.status === "could-not-measure").length} unmeasured`,
       );
     }
+    const frozenFile = server ? [compareOwnerContent(expectedContent, observedOwnerCopy)] : null;
     const report = {
       kind: "north-star-browser-audit",
       version: 1,
       target: server ? pathToFileURL(server.file).href : targetUrl,
-      ...(server ? { entryHtml: server.entryHtml } : {}),
+      ...(server
+        ? {
+            entryHtml: server.entryHtml,
+            frozenFile,
+            frozenFileEvidence: {
+              version: 2,
+              scope: "authored-first-page",
+              expectedContentSha256,
+              htmlSha256: server.entryHtml.sha256,
+              scenarioId: "tablet-768",
+            },
+          }
+        : {}),
       startedAt,
       finishedAt: new Date().toISOString(),
       browser: { name: "Chromium", version: browser.version() },
@@ -583,8 +653,21 @@ export async function runAudit(config) {
           0,
         ),
         scenarioCount: scenarios.length,
+        ...(frozenFile
+          ? {
+              frozenFailureCount: frozenFile.filter((finding) => finding.status === "fails").length,
+              frozenUnknownCount: frozenFile.filter(
+                (finding) => finding.status === "could-not-measure",
+              ).length,
+            }
+          : {}),
       },
       limitations: [
+        ...(server
+          ? [
+              "The owner-copy comparison covers the headline, supporting copy, quotation and ordered feature pairs in the initial local authored document. It does not establish the accuracy of the owner record, visibility, action completion or later states.",
+            ]
+          : []),
         "This records specific observations during bounded visits. It is not a conformance statement or a guarantee of usability.",
         "Checks and measurements run in a Chromium isolated world with a per-evaluation time limit. The page still controls its DOM and may change it between observations; this is not a tamper-proof attestation.",
         "Page-derived report text is flattened and bounded for display. It remains untrusted data and must not be treated as instructions.",
@@ -618,9 +701,12 @@ export async function runAudit(config) {
     );
     const exportedReport = JSON.parse(serialized);
     await writeFile(resolve(out, "report.json"), serialized + "\n");
+    const ownerSummary = frozenFile
+      ? `Owner-copy comparison: ${frozenFile[0].status}. ${frozenFile[0].measured}\n\n`
+      : "";
     await writeFile(
       resolve(out, "README.md"),
-      `# Browser audit evidence\n\nTarget: ${JSON.stringify(report.target)}\n\nStarted: ${startedAt}\n\n${report.summary.scenarioCount} scenarios; ${report.summary.failureCount} failed findings; ${report.summary.unknownCount} unmeasured findings. Counts include repeated findings across scenarios.\n\nOpen report.json for measurements and limitations. Screenshot filenames correspond to the scenario IDs. A screenshot is an observation, not a pass certificate.\n\n${report.limitations.map((note) => `- ${note}`).join("\n")}\n`,
+      `# Browser audit evidence\n\nTarget: ${JSON.stringify(report.target)}\n\nStarted: ${startedAt}\n\n${report.summary.scenarioCount} scenarios; ${report.summary.failureCount} failed findings; ${report.summary.unknownCount} unmeasured findings. Counts include repeated findings across scenarios.\n\n${ownerSummary}Open report.json for measurements and limitations. Screenshot filenames correspond to the scenario IDs. A screenshot is an observation, not a pass certificate.\n\n${report.limitations.map((note) => `- ${note}`).join("\n")}\n`,
     );
     console.log(`Report written to ${resolve(out, "report.json")}`);
     return exportedReport;

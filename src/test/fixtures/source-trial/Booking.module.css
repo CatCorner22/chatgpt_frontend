@@ -39,3 +39,12 @@
 .action:disabled {
   cursor: wait;
 }
+
+.error {
+  color: #842716;
+  font-weight: 600;
+}
+
+.notice {
+  color: #355e55;
+}

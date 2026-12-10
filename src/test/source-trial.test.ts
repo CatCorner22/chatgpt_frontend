@@ -94,6 +94,60 @@ describe("Target source trial", () => {
     });
   });
 
+  it("preserves a state-dependent status class while preparing, verifying and reversing real edits", async () => {
+    const feedback = 'className={message !== "" ? styles["updated"] : styles.quiet}';
+    const source = original(
+      component
+        .replace("styles.page", 'styles["page"]')
+        .replace('<div role="status">', `<div role="status" ${feedback}>`),
+      stylesheet + "\n.updated { font-weight: 600; }\n.quiet { color: #355e55; }",
+    );
+    const trial = await prepareSourceTrial(source, design);
+    await expect(verifyPreparedSourceTrial(trial)).resolves.toBeUndefined();
+    expect(trial.files[0].after).toContain(feedback);
+    expect(trial.files[0].after.replace(/ \+ " focusTrial_[a-f0-9]{12}"/, "")).toBe(
+      source[0]!.content,
+    );
+    expect(trial.files[1].after.slice(source[1]!.content.length)).not.toMatch(
+      /\.(updated|quiet)\b/,
+    );
+    expect(
+      await returnedState(
+        trial,
+        trial.files.map(({ path, after: content }) => ({ path, content })),
+      ),
+    ).toBe("proposed");
+    expect(await returnedState(trial, source)).toBe("original");
+  });
+
+  it.each<[string, RegExp]>([
+    ['<div role="status" className={ready ? styles.heading : styles.quiet}>', /element alone/],
+    [
+      '<div role="status" className={ready ? styles.quiet : styles.absent}>',
+      /ordinary local rules/,
+    ],
+    ['<div role="status" className={ready ? styles[key] : styles.quiet}>', /literal class/],
+    [
+      '<div role="status" className={getState() ? styles.quiet : styles.updated}>',
+      /flag or a literal/,
+    ],
+    ['<div role="status" className={ready ? styles.quiet : getClass()}>', /direct CSS module/],
+    ["<div className={ready ? styles.quiet : styles.updated}>", /leaf status or alert/],
+    [
+      '<div role="status" className={ready ? styles.quiet : styles.updated}><span>Details</span>',
+      /leaf status or alert/,
+    ],
+  ])("keeps conditional class eligibility bounded for %s", (replacement, reason) => {
+    expect(() =>
+      inspectSourceTrial(
+        original(
+          component.replace('<div role="status">', replacement),
+          stylesheet + ".quiet { color: #234567; }.updated { font-weight: 600; }",
+        ),
+      ),
+    ).toThrow(reason);
+  });
+
   it("adds a scoped color/type/shape proposal without changing the page ground or form source", async () => {
     const source = original();
     const trial = await prepareSourceTrial(source, design);

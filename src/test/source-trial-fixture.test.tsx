@@ -231,6 +231,7 @@ describe("owned React/Vite source-trial proof", () => {
 
       fireEvent.submit(form);
       expect(screen.getByRole("status")).toHaveTextContent("Enter a valid email address");
+      expect(screen.getByRole("status")).toHaveClass("owned_error");
       expect(email).toHaveFocus();
       expect(email).toHaveAttribute("aria-invalid", "true");
       expect(requestBooking).not.toHaveBeenCalled();
@@ -245,11 +246,13 @@ describe("owned React/Vite source-trial proof", () => {
       expect(submit).toBeDisabled();
       expect(email).toBeDisabled();
       expect(screen.getByRole("status")).toHaveTextContent("request is in progress");
+      expect(screen.getByRole("status")).toHaveClass("owned_notice");
       expect(screen.getByRole("status")).not.toHaveTextContent("confirmed");
       fireEvent.click(submit);
       expect(requestBooking).toHaveBeenCalledTimes(1);
       await act(async () => first.reject(new Error("Owned fixture request failed")));
       expect(screen.getByRole("status")).toHaveTextContent("Your email is kept; please try again.");
+      expect(screen.getByRole("status")).toHaveClass("owned_error");
       expect(email).toHaveValue("potter@example.com");
       expect(submit).toBeEnabled();
 
@@ -259,6 +262,7 @@ describe("owned React/Vite source-trial proof", () => {
       expect(screen.getByRole("status")).toHaveTextContent(
         "Booking confirmed for potter@example.com.",
       );
+      expect(screen.getByRole("status")).toHaveClass("owned_notice");
       expect(email).toHaveValue("potter@example.com");
       expect(email).toBeEnabled();
       expect(submit).toBeEnabled();

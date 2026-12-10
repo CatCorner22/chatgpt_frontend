@@ -1,12 +1,6 @@
 import { parse } from "@babel/parser";
-import type {
-  File,
-  FunctionDeclaration,
-  ImportDeclaration,
-  JSXAttribute,
-  JSXElement,
-  Node,
-} from "@babel/types";
+import { readTrialComponent } from "./source-trial-component";
+import type { File, ImportDeclaration, JSXAttribute, JSXElement, Node } from "@babel/types";
 import parseCss from "postcss/lib/parse";
 import type { Root } from "postcss";
 import {
@@ -26,14 +20,6 @@ const NATIVE_TAGS = new Set(
   ),
 );
 const WRAPPER_TAGS = ["main", "section", "div"];
-const FUNCTION_NODES = new Set([
-  "FunctionDeclaration",
-  "FunctionExpression",
-  "ArrowFunctionExpression",
-  "ObjectMethod",
-  "ClassMethod",
-  "ClassPrivateMethod",
-]);
 const compositing = new Set([
   "opacity",
   "filter",
@@ -95,45 +81,60 @@ function indexNodes(root: Node): Map<Node, Node | null> {
   return parents;
 }
 
-function nearestFunction(node: Node, parents: Map<Node, Node | null>): Node | null {
-  for (let parent = parents.get(node); parent; parent = parents.get(parent)) {
-    if (FUNCTION_NODES.has(parent.type)) return parent;
-  }
-  return null;
-}
-
-function readExports(ast: File): { page: FunctionDeclaration; module: ImportDeclaration } {
+function readCssImport(ast: File): ImportDeclaration {
   const cssImports = ast.program.body.filter(
     (node): node is ImportDeclaration =>
       node.type === "ImportDeclaration" && /\.css(?:[?#]|$)/i.test(node.source.value),
-  );
-  const pageExport = ast.program.body.find((node) => node.type === "ExportDefaultDeclaration");
-  const page = pageExport?.declaration;
-  requireTrial(
-    page?.type === "FunctionDeclaration" &&
-      page.id &&
-      classIdentifier.test(page.id.name) &&
-      !page.async &&
-      !page.generator,
-    "Use a named, synchronous default page component with one native JSX return.",
   );
   requireTrial(
     cssImports.length === 1 && cssImports[0]!.source.value.startsWith("./"),
     "The page must import one relative CSS module directly.",
   );
-  return { page, module: cssImports[0]! };
+  return cssImports[0]!;
 }
 
 type NativeElement = {
   node: JSXElement;
   tag: string;
   className: string | null;
+  feedbackClasses: string[];
   end: number | null;
   inlineStyle: boolean;
   hidden: boolean;
   ancestors: readonly NativeElement[];
   primary: boolean;
 };
+
+function moduleClass(node: Node | undefined, alias: string, allowedAliases: Set<Node>): string {
+  requireTrial(
+    node?.type === "MemberExpression" &&
+      node.object.type === "Identifier" &&
+      node.object.name === alias,
+    'Use a direct CSS module member such as styles.title or styles["title"].',
+  );
+  const key =
+    !node.computed && node.property.type === "Identifier"
+      ? node.property.name
+      : node.computed && node.property.type === "StringLiteral"
+        ? node.property.value
+        : null;
+  requireTrial(
+    key && classIdentifier.test(key),
+    "The CSS module key must be a supported literal class name.",
+  );
+  allowedAliases.add(node.object);
+  return key;
+}
+
+function simpleFeedbackTest(test: Node) {
+  return (
+    test.type === "Identifier" ||
+    (test.type === "BinaryExpression" &&
+      (test.operator === "===" || test.operator === "!==") &&
+      test.left.type === "Identifier" &&
+      test.right.type === "StringLiteral")
+  );
+}
 
 function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>): NativeElement[] {
   const elements: NativeElement[] = [];
@@ -164,23 +165,31 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
     }
     const classAttribute = attrs.get("className");
     let className: string | null = null;
+    let feedbackClasses: string[] = [];
     let end: number | null = null;
     if (attrs.has("className")) {
-      const member =
+      const expression =
         classAttribute?.type === "JSXExpressionContainer" ? classAttribute.expression : undefined;
-      requireTrial(
-        member?.type === "MemberExpression" &&
-          !member.computed &&
-          member.object.type === "Identifier" &&
-          member.object.name === alias &&
-          member.property.type === "Identifier" &&
-          classIdentifier.test(member.property.name) &&
-          typeof member.end === "number",
-        "Use a direct CSS module class such as styles.title for each styled element in the page.",
-      );
-      allowedAliases.add(member.object);
-      className = member.property.name;
-      end = member.end;
+      if (expression?.type === "ConditionalExpression") {
+        const role = attrs.get("role");
+        requireTrial(
+          ["div", "span", "small"].includes(name.name) &&
+            role?.type === "StringLiteral" &&
+            ["status", "alert"].includes(role.value) &&
+            !node.children.some((child) => child.type === "JSXElement") &&
+            simpleFeedbackTest(expression.test),
+          "A conditional CSS class is supported only on a leaf status or alert with a flag or a literal state comparison. Keep the page roles static.",
+        );
+        // Preserve the condition itself. The recipient's React runtime owns its value.
+        feedbackClasses = [
+          moduleClass(expression.consequent, alias, allowedAliases),
+          moduleClass(expression.alternate, alias, allowedAliases),
+        ];
+      } else {
+        className = moduleClass(expression, alias, allowedAliases);
+        requireTrial(typeof expression?.end === "number", "The page class has no source range.");
+        end = expression.end;
+      }
     }
     const buttonType = attrs.get("type");
     const primary =
@@ -192,6 +201,7 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
       node,
       tag: name.name,
       className,
+      feedbackClasses,
       end,
       inlineStyle: attrs.has("style"),
       hidden: attrs.has("hidden"),
@@ -387,7 +397,7 @@ export function analyzeSourceTrial(files: readonly SourceTrialFile[]) {
     "One of the selected files already contains a Focus trial. Review or reverse it before preparing another.",
   );
   const ast = parseComponent(component.content);
-  const { page, module } = readExports(ast);
+  const module = readCssImport(ast);
   const importPath = module.source.value.slice(2);
   requireSourcePath(importPath);
   const folder = component.path.slice(0, component.path.lastIndexOf("/") + 1);
@@ -405,19 +415,9 @@ export function analyzeSourceTrial(files: readonly SourceTrialFile[]) {
     "Use an ordinary identifier for the CSS module import.",
   );
   const parents = indexNodes(ast);
-  const returns = [...parents.keys()].filter(
-    (node) => node.type === "ReturnStatement" && nearestFunction(node, parents) === page,
-  );
-  const directReturn = returns[0];
-  requireTrial(
-    returns.length === 1 &&
-      directReturn?.type === "ReturnStatement" &&
-      page.body.body.includes(directReturn) &&
-      directReturn.argument?.type === "JSXElement",
-    "Use one direct JSX return. Multiple or conditional page layouts need developer review.",
-  );
+  const page = readTrialComponent(ast, parents);
   const allowedAliases = new Set<Node>([binding.local]);
-  const elements = readElements(directReturn.argument, alias, allowedAliases);
+  const elements = readElements(page.root, alias, allowedAliases);
   for (const node of parents.keys()) {
     requireTrial(
       node.type !== "Identifier" || node.name !== alias || allowedAliases.has(node),
@@ -444,18 +444,29 @@ export function analyzeSourceTrial(files: readonly SourceTrialFile[]) {
   const selected = [wrapper, heading, body, action];
   for (const selectedElement of selected) {
     requireTrial(
-      elements.filter(({ className }) => className === selectedElement.className).length === 1,
+      !elements.some(
+        (other) =>
+          other !== selectedElement &&
+          (other.className === selectedElement.className ||
+            other.feedbackClasses.includes(selectedElement.className!)),
+      ),
       "The wrapper and each selected role need a class used by that element alone.",
     );
   }
   const styles = readStyles(stylesheet.content);
+  for (const element of elements) {
+    requireTrial(
+      element.feedbackClasses.every((name) => styles.get(name)?.some(({ state }) => !state)),
+      "Both conditional feedback classes must have ordinary local rules in the selected CSS module.",
+    );
+  }
   const ground = validateRoleStyles(
     [heading, body, action],
     wrapper as NativeElement & { className: string },
     styles,
   );
   const inspection: SourceTrialInspection = {
-    componentName: page.id!.name,
+    componentName: page.name,
     componentPath: component.path,
     stylesheetPath: stylesheet.path,
     ground,

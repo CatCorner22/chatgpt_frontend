@@ -3,6 +3,8 @@ declare const styles: {
   readonly heading: string;
   readonly body: string;
   readonly action: string;
+  readonly error: string;
+  readonly notice: string;
 };
 
 export default styles;

@@ -697,10 +697,14 @@ describe("portable source trial recipient checks", () => {
     const { contract } = f.prepared;
     if (contract.version !== 2) throw new Error("Expected portable assets");
     const cli = (action: string, direction = "forward") =>
-      spawnSync(process.execPath, [join(f.bundle, "github-trial.mjs"), action, direction, f.project], {
-        encoding: "utf8",
-        env: isolatedChildEnv(),
-      });
+      spawnSync(
+        process.execPath,
+        [join(f.bundle, "github-trial.mjs"), action, direction, f.project],
+        {
+          encoding: "utf8",
+          env: isolatedChildEnv(),
+        },
+      );
     expect(spawnSync("git", ["init", "-q", f.project], { env: isolatedChildEnv() }).status).toBe(0);
     await writeFile(join(f.project, ".gitattributes"), "* text=auto eol=lf\n");
     const assetFolder = dirname(join(f.project, contract.assets[0]!.path));

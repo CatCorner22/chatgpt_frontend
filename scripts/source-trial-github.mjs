@@ -106,39 +106,70 @@ const inactive = (value) => value === "unspecified" || value === "unset";
 
 function checkByteAttributes(project, prefix, contract) {
   const sources = contract.files.map((f) => [f.path, join(project, f.path)]);
-  const assets = (contract.assets ?? []).map((a) => [a.path, join(bundle, "assets", basename(a.path))]);
+  const assets = (contract.assets ?? []).map((a) => [
+    a.path,
+    join(bundle, "assets", basename(a.path)),
+  ]);
   const inputs = [...sources, ...assets];
   const paths = inputs.map(([path]) => path);
-  const records = git(project, [...prefix, "check-attr", "-z", ...byteAttributes, "--", ...paths], "Git could not read the effective attributes for the trial files.").toString("utf8").split("\0");
-  ensure(records.pop() === "" && records.length === 3 * byteAttributes.length * paths.length, "Git returned incomplete attribute information.");
-  const policy = "A Git attribute would transform the trial bytes. Keep the project's policy and choose inherited typography or a developer-reviewed integration.";
+  const records = git(
+    project,
+    [...prefix, "check-attr", "-z", ...byteAttributes, "--", ...paths],
+    "Git could not read the effective attributes for the trial files.",
+  )
+    .toString("utf8")
+    .split("\0");
+  ensure(
+    records.pop() === "" && records.length === 3 * byteAttributes.length * paths.length,
+    "Git returned incomplete attribute information.",
+  );
+  const policy =
+    "A Git attribute would transform the trial bytes. Keep the project's policy and choose inherited typography or a developer-reviewed integration.";
   const values = new Map(paths.map((path) => [path, {}]));
   for (let i = 0; i < records.length; i += 3) {
     const [path, attr, value] = records.slice(i, i + 3);
-    ensure(values.has(path) && byteAttributes.includes(attr), "Git returned an unexpected attribute.");
+    ensure(
+      values.has(path) && byteAttributes.includes(attr),
+      "Git returned an unexpected attribute.",
+    );
     values.get(path)[attr] = value;
   }
   for (const [path, file] of inputs) {
     const attrs = values.get(path);
-    ensure(byteAttributes.every((a) => Object.hasOwn(attrs, a)), "Git omitted a trial attribute.");
-    ensure(["filter", "working-tree-encoding", "ident", "crlf"].every((a) => inactive(attrs[a])), policy);
+    ensure(
+      byteAttributes.every((a) => Object.hasOwn(attrs, a)),
+      "Git omitted a trial attribute.",
+    );
+    ensure(
+      ["filter", "working-tree-encoding", "ident", "crlf"].every((a) => inactive(attrs[a])),
+      policy,
+    );
     ensure(inactive(attrs.eol) || attrs.eol === "lf", policy);
     ensure(inactive(attrs.text) || attrs.text === "auto" || attrs.text === "set", policy);
     if (inactive(attrs.text) && inactive(attrs.eol)) continue;
-    const digest = (option) => txt(git(project, [...prefix, "hash-object", option, "--", file], policy));
+    const digest = (option) =>
+      txt(git(project, [...prefix, "hash-object", option, "--", file], policy));
     ensure(digest("--no-filters") === digest("--path=" + path), policy);
   }
 }
 
 function localPatch(args, checkOnly) {
   const [direction, root] = args;
-  ensure(args.length === 2 && ["forward", "rollback"].includes(direction), "Supply forward or rollback and the path of the isolated project.");
-  const project = realpathSync(resolve(root));
+  ensure(
+    args.length === 2 && ["forward", "rollback"].includes(direction),
+    "Supply forward or rollback and the path of the isolated project.",
+  );
+  const project = resolve(root);
   const before = direction === "forward" ? "before" : "after";
   const after = direction === "forward" ? "after" : "before";
   verify(project, before);
   const contract = JSON.parse(contractBytes());
-  const existing = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: project, env, windowsHide: true, timeout: 10000 });
+  const existing = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], {
+    cwd: project,
+    env,
+    windowsHide: true,
+    timeout: 10000,
+  });
   ensure(!existing.error, "Git is required for this transfer.");
   const inWorktree = existing.status === 0 && txt(existing.stdout) === "true";
   if (inWorktree) checkByteAttributes(project, [], contract);
@@ -151,7 +182,10 @@ function localPatch(args, checkOnly) {
     checkByteAttributes(project, prefix, contract);
     const patch = join(bundle, direction + ".patch");
     git(project, [...prefix, "apply", "--check", patch], "The exact Git patch is not applicable.");
-    if (checkOnly) return;
+    if (checkOnly) {
+      console.log("Verified the current files and the applicability of the " + direction + " patch.");
+      return;
+    }
     verify(project, before);
     if (inWorktree) checkByteAttributes(project, [], contract);
     checkByteAttributes(project, prefix, contract);

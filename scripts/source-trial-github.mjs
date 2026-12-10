@@ -183,7 +183,7 @@ function localPatch(args, checkOnly) {
     const patch = join(bundle, direction + ".patch");
     git(project, [...prefix, "apply", "--check", patch], "The exact Git patch is not applicable.");
     if (checkOnly) {
-      console.log("Verified the current files and the applicability of the " + direction + " patch.");
+      console.log("Verified the files and the " + direction + " patch.");
       return;
     }
     verify(project, before);

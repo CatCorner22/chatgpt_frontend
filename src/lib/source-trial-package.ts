@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import applySource from "../../scripts/source-trial-apply.mjs?raw";
 import githubTrialSource from "../../scripts/source-trial-github.mjs?raw";
 import verifierSource from "../../scripts/source-trial-verify.mjs?raw";
 import { markdownText } from "./design";
@@ -281,6 +282,31 @@ CSS Modules reduce class-name collisions; they do not isolate inherited values, 
 `;
 }
 
+function localRecipientGuide(withAssets: boolean) {
+  if (withAssets)
+    return "\n## Applying this font trial\n\nUse the Git procedure above to add and remove the recorded font assets with the source changes. The two-source apply.mjs command accepts trials with inherited typography.\n";
+  return `
+## Apply or undo in an existing isolated checkout
+
+After reviewing both patches and confirming your baseline, you can run the following commands from the extracted bundle. Use a trusted Node 22.12+ installation. Keep the bundle outside the project. Choose one apply workflow and pause other writers while it runs.
+
+\`\`\`sh
+node verify.mjs before "/absolute/path/to/isolated-project"
+node apply.mjs apply "/absolute/path/to/isolated-project"
+node verify.mjs after "/absolute/path/to/isolated-project"
+\`\`\`
+
+Use your normal build and task checks to evaluate the result. To restore both recorded originals while retaining unrelated edits:
+
+\`\`\`sh
+node apply.mjs undo "/absolute/path/to/isolated-project"
+node verify.mjs before "/absolute/path/to/isolated-project"
+\`\`\`
+
+The command checks all bundle files, reconstructs both complete output files in memory and verifies their exact byte digests before changing source. It accepts regular files on one local filesystem. Repeating a completed command verifies its state. If interrupted, rerun the same command with the same bundle and project. A conflicting edit stops the operation. Preserve your copy and inspect it before continuing. A temporary recovery directory may remain after interruption. The command uses Node built-ins without running, installing or publishing the project.
+`;
+}
+
 function returnInstructions(prepared: PreparedSourceTrial) {
   // Core integrity validation has already checked these paths' conservative grammar.
   // Inline code preserves their exact spelling without turning them into commands.
@@ -342,12 +368,15 @@ export async function buildSourceTrialPackage(
     throw new Error("The GitHub trial helper is unavailable. Reload Focus and retry.");
   const v2 = prepared.contract.version === 2 ? v2Guide(prepared) : null;
   const contents: Record<string, string> = {
+    "apply.mjs": applySource,
     "github-trial.mjs": githubTrialSource.replace(baseMarker, JSON.stringify(base || null)),
     "forward.patch": prepared.patch,
     "rollback.patch": prepared.inversePatch,
     "trial-contract.json": `${JSON.stringify(prepared.contract, null, 2)}\n`,
-    "AGENT-HANDOFF.md": (v2 ?? agentHandoff) + returnInstructions(prepared),
-    "START-HERE.md": (v2 ?? startHere) + returnInstructions(prepared),
+    "AGENT-HANDOFF.md":
+      (v2 ?? agentHandoff) + localRecipientGuide(assets.length > 0) + returnInstructions(prepared),
+    "START-HERE.md":
+      (v2 ?? startHere) + localRecipientGuide(assets.length > 0) + returnInstructions(prepared),
     "TRIAL-PLAN.md":
       trialPlan(prepared, context) +
       (base ? "\nOwner-selected GitHub baseline: `" + base + "`.\n" : ""),

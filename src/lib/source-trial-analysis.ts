@@ -110,7 +110,7 @@ function moduleClass(node: Node | undefined, alias: string, allowedAliases: Set<
     node?.type === "MemberExpression" &&
       node.object.type === "Identifier" &&
       node.object.name === alias,
-    'Use a direct CSS module member such as styles.title or styles["title"].',
+    'Use a direct CSS module class such as styles.title or styles["title"].',
   );
   const key =
     !node.computed && node.property.type === "Identifier"

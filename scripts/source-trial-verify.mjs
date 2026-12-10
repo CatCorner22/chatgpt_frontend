@@ -12,6 +12,7 @@ const COMPANIONS = [
   "AGENT-HANDOFF.md",
   "START-HERE.md",
   "TRIAL-PLAN.md",
+  "apply.mjs",
   "github-trial.mjs",
   "forward.patch",
   "rollback.patch",
@@ -350,6 +351,7 @@ function decode(bytes) {
 function validatePatch(bytes, files, assets, reverse) {
   const lines = decode(bytes).split("\n");
   if (lines.pop() !== "") fail("Invalid patch ending.");
+  const hunks = [];
   let index = 0;
   for (const file of files) {
     const path = file.path;
@@ -369,6 +371,8 @@ function validatePatch(bytes, files, assets, reverse) {
       )
     )
       fail("Invalid patch bounds.");
+    const previous = [];
+    const proposed = [];
     let oldLines = 0;
     let newLines = 0;
     let changed = false;
@@ -385,10 +389,15 @@ function validatePatch(bytes, files, assets, reverse) {
         newLines += 1;
         changed = true;
       } else fail("Unsupported patch content.");
-      if (lines[index] === "\\ No newline at end of file") index += 1;
+      const hasNewline = lines[index] !== "\\ No newline at end of file";
+      const content = line.slice(1) + (hasNewline ? "\n" : "");
+      if (line[0] !== "+") previous.push(content);
+      if (line[0] !== "-") proposed.push(content);
+      if (!hasNewline) index += 1;
       if (oldLines > oldCount || newLines > newCount) fail("Invalid patch line counts.");
     }
     if (!changed) fail("The patch contains an unchanged file.");
+    hunks.push({ start: Number(hunk[1]) - Number(oldCount > 0), previous, proposed });
   }
   for (const asset of assets) {
     const { path, bytes } = asset;
@@ -408,6 +417,7 @@ function validatePatch(bytes, files, assets, reverse) {
     }
   }
   if (index !== lines.length) fail("The patch contains undeclared content.");
+  return hunks;
 }
 
 const base85 =
@@ -451,14 +461,12 @@ function verifyLiteral(lines, index, expected) {
   fail("Binary patch content differs from the sealed asset.");
 }
 
-async function main() {
-  const [direction, suppliedProject, ...extra] = process.argv.slice(2);
-  if ((direction !== "before" && direction !== "after") || !suppliedProject || extra.length)
-    fail("Usage: node verify.mjs before|after <project-dir>");
+export { hash, inspectPath, readBounded };
+
+export async function readTrial(project, direction) {
   keys(EXPECTED_BUNDLE_HASHES, COMPANIONS);
   for (const value of Object.values(EXPECTED_BUNDLE_HASHES)) digest(value);
   const bundle = dirname(fileURLToPath(import.meta.url));
-  const project = resolve(suppliedProject);
   await inspectPath(bundle, "directory");
   await inspectPath(project, "directory");
   const data = {};
@@ -495,6 +503,7 @@ async function main() {
     )
       fail("Bundled font asset differs from its contract.");
     assets.push({ path: asset.path, bytes });
+    if (!direction) continue;
     const target = join(project, asset.path);
     if (direction === "before") {
       if (await inspectPath(target, "file", true))
@@ -507,8 +516,17 @@ async function main() {
         );
     }
   }
-  validatePatch(data["forward.patch"], contract.files, assets, false);
-  validatePatch(data["rollback.patch"], contract.files, assets, true);
+  const forward = validatePatch(data["forward.patch"], contract.files, assets, false);
+  const reverse = validatePatch(data["rollback.patch"], contract.files, assets, true);
+  return { contract, forward, reverse, assets, id: hash(data["trial-contract.json"]) };
+}
+
+async function main() {
+  const [direction, suppliedProject, ...extra] = process.argv.slice(2);
+  if ((direction !== "before" && direction !== "after") || !suppliedProject || extra.length)
+    fail("Usage: node verify.mjs before|after <project-dir>");
+  const project = resolve(suppliedProject);
+  const { contract, assets } = await readTrial(project, direction);
   for (const file of contract.files) {
     const expectedBytes = file[`${direction}Bytes`];
     const mismatch =
@@ -522,12 +540,13 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  // Filesystem/JSON errors can contain paths or fragments. Report only our fixed messages.
-  const message =
-    error instanceof Error && !error.code && !error.name.includes("Syntax")
-      ? error.message
-      : "A required file could not be checked. Stop and inspect the bundle and isolated project paths.";
-  process.stderr.write(`Verification failed: ${message.slice(0, 300)}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().catch((error) => {
+    // Filesystem/JSON errors can contain paths or fragments. Report only our fixed messages.
+    const message =
+      error instanceof Error && !error.code && !error.name.includes("Syntax")
+        ? error.message
+        : "A required file could not be checked. Stop and inspect the bundle and isolated project paths.";
+    process.stderr.write(`Verification failed: ${message.slice(0, 300)}\n`);
+    process.exitCode = 1;
+  });

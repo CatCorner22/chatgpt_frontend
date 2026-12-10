@@ -1,7 +1,15 @@
 // Distributed in the Focus source proposal. Requires Node 22.12+, Git, and (for sharing) gh.
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,10 +40,11 @@ const env = {
   GIT_ATTR_NOSYSTEM: "1",
 };
 
-function run(tool, args, cwd, message) {
+function run(tool, args, cwd, message, input) {
   const result = spawnSync(tool, args, {
     cwd,
     env,
+    input,
     timeout: 90_000,
     maxBuffer: 2 * 1024 * 1024,
     windowsHide: true,
@@ -43,7 +52,7 @@ function run(tool, args, cwd, message) {
   ensure(!result.error && result.status === 0, message);
   return result.stdout;
 }
-function git(cwd, args, message, shareWithGitHub = false) {
+function git(cwd, args, message, shareWithGitHub = false, input) {
   // A regular file used as hooksPath cannot contain any executable hooks.
   return run(
     "git",
@@ -66,6 +75,7 @@ function git(cwd, args, message, shareWithGitHub = false) {
     ],
     cwd,
     message,
+    input,
   );
 }
 const txt = (bytes) => bytes.toString("utf8").trimEnd();
@@ -147,9 +157,10 @@ function checkByteAttributes(project, prefix, contract) {
     ensure(inactive(attrs.eol) || attrs.eol === "lf", policy);
     ensure(inactive(attrs.text) || attrs.text === "auto" || attrs.text === "set", policy);
     if (inactive(attrs.text) && inactive(attrs.eol)) continue;
+    const bytes = readFileSync(file);
     const digest = (option) =>
-      txt(git(project, [...prefix, "hash-object", option, "--", file], policy));
-    ensure(digest("--no-filters") === digest("--path=" + path), policy);
+      txt(git(project, [...prefix, "hash-object", option, "--stdin"], policy, false, bytes));
+    ensure(digest("--no-filters") === digest("--path=" + path), path + ": " + policy);
   }
 }
 
@@ -172,6 +183,7 @@ function localPatch(args, checkOnly) {
   });
   ensure(!existing.error, "Git is required for this transfer.");
   const inWorktree = existing.status === 0 && txt(existing.stdout) === "true";
+  ensure(inWorktree || !existsSync(join(project, ".git")), "Git could not read this checkout.");
   if (inWorktree) checkByteAttributes(project, [], contract);
   // A private empty index keeps project-relative path handling identical in plain folders
   // and nested checkouts. Owner index entries and project Git settings stay untouched.

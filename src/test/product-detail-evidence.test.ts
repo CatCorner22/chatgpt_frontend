@@ -34,7 +34,7 @@ const withFeatures = (features: Content["features"]): State => ({
   ...state,
   content: { ...state.content!, features },
 });
-const productArtifact = (input: State) => ({
+const v20StaticDetailsArtifact = (input: State) => ({
   ...legacyArtifact(input),
   authoredOutputRevision: "product-details-v1",
 });
@@ -57,26 +57,35 @@ describe("Product detail launch evidence", () => {
       expect(next.details).toEqual(EMPTY_LAUNCH);
       expect(next.fingerprint).not.toBe(previous[0]!.fingerprint);
       expect(artifact).toEqual({
-        ...productArtifact(input),
+        ...v20StaticDetailsArtifact(input),
+        authoredProductOverviewRevision: "product-overview-v1",
         authoredPrintRevision: "product-print-v1",
       });
     },
   );
 
-  it("retains current Product evidence while preserving saved state, work hash and design ID", () => {
+  it("requires fresh evidence for v20 title-only Product output and retains the new receipt", () => {
     const original = JSON.stringify(state);
     const savedWork = workHash(state);
     const publicDesign = designId(state.tokens);
-    const previous = reviewed(productArtifact(state));
+    const v20 = v20StaticDetailsArtifact(state);
+    const expected = { ...v20, authoredProductOverviewRevision: "product-overview-v1" };
+    const previous = reviewed(v20);
     const current = buildStudioLaunchArtifact(state);
-    const next = revisit(previous, current);
+    expect(current).toEqual(expected);
+    const stale = revisit(previous, current);
+    expect(stale.details).toEqual(EMPTY_LAUNCH);
+    expect(stale.fingerprint).not.toBe(previous[0]!.fingerprint);
 
-    expect(next.details).toEqual(previous[0]!.details);
-    expect(next.fingerprint).toBe(previous[0]!.fingerprint);
+    const fresh = reviewed(expected);
+    const next = revisit(fresh, current);
+    expect(next.details).toEqual(fresh[0]!.details);
+    expect(next.fingerprint).toBe(fresh[0]!.fingerprint);
     expect(JSON.stringify(state)).toBe(original);
     expect(workHash(state)).toBe(savedWork);
     expect(designId(state.tokens)).toBe(publicDesign);
     expect(state.page).not.toHaveProperty("authoredOutputRevision");
+    expect(state.page).not.toHaveProperty("authoredProductOverviewRevision");
   });
 
   it.each([
@@ -92,7 +101,7 @@ describe("Product detail launch evidence", () => {
     expect(revisit(previous, current).details).toEqual(previous[0]!.details);
   });
 
-  it.each(["studio", "editorial", "showcase", "journal"] as const)(
+  it.each(["studio", "editorial", "showcase", "journal", "comparison"] as const)(
     "keeps the earlier evidence identity for title-only %s websites",
     (composition) => {
       const input: State = { ...state, page: { ...state.page, composition } };
@@ -119,12 +128,23 @@ describe("Product detail launch evidence", () => {
       { title: "Tools", body: "All tools are supplied." },
     ]);
     const current = buildStudioLaunchArtifact(input);
-    expect(current).toEqual({
+    const v20 = {
       ...legacyArtifact(input),
       authoredPrintRevision: "product-print-v1",
-    });
+    };
+    const expected = {
+      ...legacyArtifact(input),
+      authoredProductOverviewRevision: "product-overview-v1",
+      authoredPrintRevision: "product-print-v1",
+    };
+    expect(current).toEqual(expected);
     expect(revisit(reviewed(legacyArtifact(input)), current).details).toEqual(EMPTY_LAUNCH);
-    expect(revisit(reviewed(current), current).details.status).toBe("launched");
+    const previouslyPrinted = reviewed(v20);
+    expect(revisit(previouslyPrinted, current).details).toEqual(EMPTY_LAUNCH);
+    expect(launchFingerprint(tokens, current)).not.toBe(previouslyPrinted[0]!.fingerprint);
+    const fresh = reviewed(expected);
+    expect(revisit(fresh, current).details).toEqual(fresh[0]!.details);
+    expect(launchFingerprint(tokens, current)).toBe(fresh[0]!.fingerprint);
     for (const other of [
       { ...input, integration: "existing" as const },
       { ...input, purpose: { ...input.purpose, experience: "app" as const } },

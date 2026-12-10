@@ -1,6 +1,7 @@
 const VALUE_FLAGS = new Map([
   ["--url", "url"],
   ["--file", "file"],
+  ["--expected-content", "expectedContent"],
   ["--out", "out"],
   ["--settle-ms", "settleMs"],
   ["--timeout-ms", "timeoutMs"],
@@ -48,6 +49,7 @@ export function parseArgs(argv) {
   const options = {
     url: null,
     file: null,
+    expectedContent: null,
     out: "artifacts/north-star-audit",
     allowRemote: false,
     mobileProfile: false,
@@ -82,6 +84,8 @@ export function parseArgs(argv) {
     else options[key] = value;
   }
   if (options.url && options.file) throw new Error("Choose exactly one target: --url or --file.");
+  if (options.expectedContent && !options.file)
+    throw new Error("--expected-content can be used only with a local --file.");
   if (!options.help && !options.url && !options.file)
     throw new Error("Supply a target with --url or --file.");
   if (options.url) {
@@ -113,6 +117,8 @@ Options:
   --timeout-ms INTEGER  Navigation/action timeout, 1000–60000 (default: 15000)
   --mobile-profile     Measure the 320px phone visit with 150ms latency, 1.6Mbps down and 4× CPU slowdown
   --actions FILE        Optional JSON browser walk
+  --expected-content FILE  Compare local authored copy against a separately retained
+                        focus-content-v1 JSON record or v1 focus-project.json.
   --executable FILE    Chromium executable path
   --allow-remote       Explicitly permit HTTP(S) requests to remote hosts
   --help               Show this help

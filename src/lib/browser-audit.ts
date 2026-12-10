@@ -15,6 +15,14 @@ const countsSchema = z.object({
   unknownCount: z.number().int().nonnegative().max(10000),
   scenarioCount: z.number().int().nonnegative().max(16),
 });
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const copyEvidenceSchema = z.object({
+  version: z.literal(2),
+  scope: z.literal("authored-first-page"),
+  scenarioId: z.literal("tablet-768"),
+  htmlSha256: digest,
+  expectedContentSha256: digest.nullable(),
+});
 
 /** Imported data is caller-supplied evidence, never proof of the target's identity. */
 export const browserAuditSchema = z
@@ -32,6 +40,18 @@ export const browserAuditSchema = z
         sha256: z.string().regex(/^[a-f0-9]{64}$/),
       })
       .optional(),
+    frozenFile: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(120),
+          status: auditFindingSchema.shape.status,
+          measured: z.string().min(1).max(5000),
+        }),
+      )
+      .max(32)
+      .nullish(),
+    // Older and future comparison formats can still supply valid browser scenarios.
+    frozenFileEvidence: copyEvidenceSchema.optional().catch(undefined),
     startedAt: z.iso.datetime({ offset: true }),
     scenarios: z
       .array(
@@ -48,7 +68,9 @@ export const browserAuditSchema = z
           }),
           findings: z.array(auditFindingSchema).max(1000),
           observations: z.record(z.string().max(100), z.unknown()).optional(),
-          screenshots: z.object({ fullPage: z.string().min(1).max(1024).optional() }),
+          screenshots: z.object({
+            fullPage: z.string().min(1).max(1024).optional(),
+          }),
         }),
       )
       .min(1)
@@ -76,6 +98,31 @@ export const browserAuditSchema = z
 
 export type BrowserAudit = z.infer<typeof browserAuditSchema>;
 export type BrowserAuditFinding = z.infer<typeof auditFindingSchema>;
+
+/** Reported owner-copy results are meaningful only for one identified export and scenario. */
+export function ownerCopyObservation(report: BrowserAudit) {
+  const observations = report.frozenFile?.filter((item) => item.id === "task-fact") ?? [];
+  if (observations.length === 0) return null;
+  const evidence = report.frozenFileEvidence;
+  const observation = observations[0]!;
+  if (
+    observations.length !== 1 ||
+    !evidence?.expectedContentSha256 ||
+    evidence.htmlSha256 !== report.entryHtml?.sha256 ||
+    !report.scenarios.some((scenario) => scenario.id === evidence.scenarioId)
+  ) {
+    return {
+      status: "could-not-measure" as const,
+      measured: "Run the file check with the approved copy to identify both inputs.",
+      ownerDigest: null,
+    };
+  }
+  return {
+    status: observation.status,
+    measured: observation.measured,
+    ownerDigest: evidence.expectedContentSha256,
+  };
+}
 
 /** Never trust summary totals supplied by a file; derive them from its findings. */
 export function auditCounts(findings: readonly BrowserAuditFinding[]) {
@@ -143,7 +190,10 @@ const phoneLabSchema = z.object({
     largestContentfulPaintMs: duration,
   }),
   interactions: z
-    .object({ recordedEvents: z.number().int().nonnegative(), longestEventMs: duration })
+    .object({
+      recordedEvents: z.number().int().nonnegative(),
+      longestEventMs: duration,
+    })
     .nullable(),
 });
 

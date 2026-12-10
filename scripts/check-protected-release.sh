@@ -8,6 +8,7 @@ npm exec --no -- tsc --noEmit
 npm test
 npm --prefix north-star-kit run typecheck
 npm --prefix north-star-kit test
+node --test scripts/audit/frozen-file*.test.mjs scripts/audit/options.test.mjs
 npm run test:benchmark
 npm run test:sites-build
 python3 scripts/test-colleague-kit.py

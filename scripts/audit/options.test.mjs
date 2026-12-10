@@ -6,6 +6,7 @@ test("parses a local URL with deterministic defaults", () => {
   assert.deepEqual(parseArgs(["--url", "http://localhost:3000"]), {
     url: "http://localhost:3000/",
     file: null,
+    expectedContent: null,
     out: "artifacts/north-star-audit",
     allowRemote: false,
     mobileProfile: false,
@@ -46,6 +47,15 @@ test("requires exactly one target except standalone help", () => {
   assert.throws(() => parseArgs([]), /Supply a target/);
   assert.throws(() => parseArgs(["--url", "http://localhost", "--file", "a.html"]), /exactly one/);
   assert.equal(parseArgs(["--help"]).help, true);
+});
+
+test("limits independently supplied owner content to a frozen file audit", () => {
+  const config = parseArgs(["--file", "index.html", "--expected-content", "approved copy.json"]);
+  assert.equal(config.expectedContent, "approved copy.json");
+  assert.throws(
+    () => parseArgs(["--url", "http://localhost:3000", "--expected-content", "copy.json"]),
+    /only with a local --file/,
+  );
 });
 
 test("refuses unknown, repeated, empty, or malformed flags", () => {

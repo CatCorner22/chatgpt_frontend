@@ -2,6 +2,7 @@ import { actionDestination, isPrivatePageDestination } from "./action-destinatio
 import { contrast, normalizeTokens, type Content, type Tokens } from "./design";
 import { fixContrast } from "./engine";
 import { PRODUCT_PRINT_CSS } from "./authored-product-print";
+import { PRODUCT_OVERVIEW_CSS } from "./authored-product-overview";
 import {
   getAuthoredFeatures,
   getAuthoredQuote,
@@ -247,6 +248,9 @@ export function renderAuthoredPage(
     composition === "product" &&
     features.some((feature) => !hasAuthoredFeatureDescription(feature));
   const hasDetails = features.length > 0;
+  const hasProductDetails = composition === "product" && hasDetails;
+  const useProductOverview =
+    hasProductDetails && !image && !(storyReady && story?.placement === "after-intro");
   const compareOptions = composition === "comparison";
   const hasHeroAction = !!action || hasDetails;
   if (!action)
@@ -542,19 +546,23 @@ ${
 @media (forced-colors: active) { .option-list li { border: 1px solid CanvasText; } }
 `
     : ""
-}${hasProductDisclosures ? PRODUCT_PRINT_CSS : ""}`;
+}${useProductOverview ? PRODUCT_OVERVIEW_CSS : ""}${hasProductDisclosures ? PRODUCT_PRINT_CSS : ""}`;
 
   const actionLink = (className = "action") =>
     `<a class="${className}" href="${escape(action ?? "#details")}"><span>${escape(actionLabel)}</span><svg class="action-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M5 19 19 5M5 5h14v14"/></svg></a>`;
   const visual =
-    !image && (composition === "showcase" || composition === "journal" || compareOptions)
+    !image &&
+    (composition === "showcase" ||
+      composition === "journal" ||
+      compareOptions ||
+      useProductOverview)
       ? ""
       : `<figure class="visual">${
           image
             ? `<img class="owner-image" src="${escape(image.src)}" alt="${escape(image.alt)}" width="1200" height="900" decoding="async">`
             : ornament(composition)
         }${image && text(options.image?.credit) ? `<figcaption class="visual-caption"><bdi>${escape(text(options.image?.credit))}</bdi></figcaption>` : ""}</figure>`;
-  const intro = `<div class="hero-copy">${composition !== "editorial" && composition !== "journal" && !compareOptions ? `<p class="eyebrow">${escape(brand)}</p>` : ""}<h1>${escape(headline)}</h1>${sub ? `<p class="hero-sub">${escape(sub)}</p>` : ""}${hasHeroAction && !(compareOptions && hasDetails) ? `<div class="hero-actions">${actionLink()}</div>` : ""}</div>`;
+  const intro = `<div class="hero-copy">${composition !== "editorial" && composition !== "journal" && !compareOptions && !useProductOverview ? `<p class="eyebrow">${escape(brand)}</p>` : ""}<h1>${escape(headline)}</h1>${sub ? `<p class="hero-sub">${escape(sub)}</p>` : ""}${hasHeroAction && !(compareOptions && hasDetails) ? `<div class="hero-actions">${actionLink()}</div>` : ""}</div>`;
   const featureLinks = features
     .map(
       (feature, index) =>
@@ -579,7 +587,7 @@ ${
       if (composition === "product") {
         if (!hasAuthoredFeatureDescription(feature))
           return `<section id="feature-${index + 1}" class="feature-disclosure" aria-labelledby="feature-${index + 1}-title"><div class="feature-static-heading"><span class="feature-number" aria-hidden="true">${number}</span><h3 id="feature-${index + 1}-title">${escape(heading)}</h3></div></section>`;
-        return `<details id="feature-${index + 1}" class="feature-disclosure"${index === firstDescription ? " open" : ""}><summary><span class="feature-number">${number}</span><h3>${escape(heading)}</h3></summary><p class="feature-body">${escape(feature.body)}</p></details>`;
+        return `<details id="feature-${index + 1}" class="feature-disclosure"${index === firstDescription ? " open" : ""}><summary><span class="feature-number" aria-hidden="true">${number}</span><h3>${escape(heading)}</h3></summary><p class="feature-body">${escape(feature.body)}</p></details>`;
       }
       return `<section id="feature-${index + 1}" class="feature-row" tabindex="-1" aria-labelledby="feature-${index + 1}-title"><span class="feature-number" aria-hidden="true">${number}</span><h3 id="feature-${index + 1}-title">${escape(heading)}</h3>${text(feature.body) ? `<p class="feature-body">${escape(feature.body)}</p>` : ""}</section>`;
     })
@@ -591,7 +599,7 @@ ${
   const details =
     comparisonSection ||
     (hasDetails
-      ? `<section id="details" class="details-section" aria-labelledby="details-title"><div class="section-heading"><span class="section-number">02 / ${labels.details}</span><h2 id="details-title">${labels.closerLook}</h2></div><div class="feature-list">${rows}</div></section>`
+      ? `<section id="details" class="details-section" aria-labelledby="details-title"${hasProductDetails ? ' tabindex="-1"' : ""}><div class="section-heading">${useProductOverview ? `<h2 id="details-title">${labels.details}</h2>` : `<span class="section-number">02 / ${labels.details}</span><h2 id="details-title">${labels.closerLook}</h2>`}</div><div class="feature-list">${rows}</div></section>`
       : "");
   const quoteSection = quote
     ? `<section class="quote-section surface" aria-label="${labels.quotation}"><blockquote><p>${escape(quote)}</p></blockquote></section>`
@@ -600,6 +608,9 @@ ${
     ? `<section class="related-story" aria-labelledby="related-story-title"><div><p class="eyebrow">${labels.related}</p><h2 id="related-story-title"><a href="${escape(storyDestination)}">${escape(storyTitle)}</a></h2></div>${storyImage && storyCredit ? `<figure><img src="${escape(storyImage.src)}" alt="${escape(storyImage.alt)}" width="720" height="480" loading="lazy" decoding="async"><figcaption>${escape(storyCredit)}</figcaption></figure>` : ""}</section>`
     : "";
   const relatedAfterIntro = story?.placement === "after-intro";
+  const opening = useProductOverview
+    ? `<div class="product-overview">${hero}${details}</div>`
+    : `${hero}${relatedAfterIntro ? related : ""}${details}`;
   const closing =
     !compareOptions && action && (hasDetails || quote) && !(storyReady && !relatedAfterIntro)
       ? `<section class="closing" aria-label="${labels.nextStep}"><h2>${escape(actionLabel)}</h2>${actionLink()}</section>`
@@ -622,7 +633,7 @@ ${
   <a class="skip" href="#main">${labels.skip}</a>
   <div class="site-shell">
     <header class="site-header"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>${escape(brand)}</a>${navigation}</header>
-    <main id="main" tabindex="-1">${hero}${relatedAfterIntro ? related : ""}${details}${compareOptions ? visual : ""}${quoteSection}${relatedAfterIntro ? "" : related}${closing}</main>
+    <main id="main" tabindex="-1">${opening}${compareOptions ? visual : ""}${quoteSection}${relatedAfterIntro ? "" : related}${closing}</main>
     <footer class="site-footer"><span class="footer-note">${escape(brand)}</span><a class="footer-link" href="#top">${labels.top}</a></footer>
   </div>
 </body>

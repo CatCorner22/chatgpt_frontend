@@ -41,6 +41,9 @@ export function buildStudioLaunchArtifact(state: LaunchState) {
       ? { authoredActionRevision: "action-url-v1" as const }
       : {}),
     ...(authoredOutputRevision ? { authoredOutputRevision } : {}),
+    ...(isAuthoredPage && state.page.composition === "product" && features.length > 0
+      ? { authoredProductOverviewRevision: "product-overview-v1" as const }
+      : {}),
     ...(isAuthoredPage &&
     (isPrivatePageDestination(state.page.actionUrl, state.page.publicCodeUrl) ||
       isPrivatePageDestination(

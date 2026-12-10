@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   auditScreenshotName,
   MAX_BROWSER_AUDIT_BYTES,
+  ownerCopyObservation,
   parseBrowserAudit,
   phoneLabObservations,
 } from "@/lib/browser-audit";
@@ -33,9 +34,59 @@ const example = () => ({
 });
 
 describe("imported browser audit data", () => {
+  it("binds a reported copy comparison to the entry HTML and observed scenario", () => {
+    const input = {
+      ...example(),
+      scenarios: [{ ...example().scenarios[0]!, id: "tablet-768" }],
+      entryHtml: { bytes: 100, sha256: "a".repeat(64) },
+      frozenFileEvidence: {
+        version: 2,
+        scope: "authored-first-page",
+        scenarioId: "tablet-768",
+        htmlSha256: "a".repeat(64),
+        expectedContentSha256: "b".repeat(64),
+      },
+      frozenFile: [{ id: "task-fact", status: "fails", measured: "The headline differs." }],
+    };
+    const parse = (overrides: object = {}) =>
+      parseBrowserAudit(JSON.stringify({ ...input, ...overrides }));
+    expect(ownerCopyObservation(parse())).toEqual({
+      status: "fails",
+      measured: "The headline differs.",
+      ownerDigest: "b".repeat(64),
+    });
+    expect(parse().summary.failureCount).toBe(1);
+    const positive = [
+      {
+        id: "task-fact",
+        status: "holds",
+        measured: "Headline and features match.",
+      },
+    ];
+    expect(ownerCopyObservation(parse({ frozenFile: positive }))?.status).toBe("holds");
+    for (const evidence of [
+      undefined,
+      { ...input.frozenFileEvidence, version: 1 },
+      { ...input.frozenFileEvidence, htmlSha256: "c".repeat(64) },
+      { ...input.frozenFileEvidence, scenarioId: "other" },
+      { ...input.frozenFileEvidence, expectedContentSha256: null },
+    ]) {
+      expect(
+        ownerCopyObservation(parse({ frozenFile: positive, frozenFileEvidence: evidence }))?.status,
+      ).toBe("could-not-measure");
+    }
+    expect(ownerCopyObservation(parse({ frozenFile: [...positive, ...positive] }))?.status).toBe(
+      "could-not-measure",
+    );
+    expect(ownerCopyObservation(parseBrowserAudit(JSON.stringify(example())))).toBeNull();
+  });
   it("validates the report and recomputes dishonest totals", () => {
     const report = parseBrowserAudit(JSON.stringify(example()));
-    expect(report.summary).toEqual({ failureCount: 1, unknownCount: 1, scenarioCount: 1 });
+    expect(report.summary).toEqual({
+      failureCount: 1,
+      unknownCount: 1,
+      scenarioCount: 1,
+    });
     expect(report.scenarios[0]?.observations).toHaveProperty("layout");
   });
   it("retains bounded entry HTML identity when supplied and reads legacy receipts", () => {
@@ -46,12 +97,18 @@ describe("imported browser audit data", () => {
     );
     expect(() =>
       parseBrowserAudit(
-        JSON.stringify({ ...example(), entryHtml: { ...entry, bytes: 20_000_000 } }),
+        JSON.stringify({
+          ...example(),
+          entryHtml: { ...entry, bytes: 20_000_000 },
+        }),
       ),
     ).toThrow("entryHtml.bytes");
     expect(() =>
       parseBrowserAudit(
-        JSON.stringify({ ...example(), entryHtml: { ...entry, sha256: "file name" } }),
+        JSON.stringify({
+          ...example(),
+          entryHtml: { ...entry, sha256: "file name" },
+        }),
       ),
     ).toThrow("entryHtml.sha256");
   });

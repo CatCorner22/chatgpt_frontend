@@ -50,15 +50,20 @@ export function observeAuthoredContent() {
       throw new Error("An observed authored field exceeded the audit limit.");
     return text;
   };
+  const slot = (parent, selector) => {
+    const matches = parent.querySelectorAll(selector);
+    if (matches.length > 1) throw new Error("An authored text slot is ambiguous.");
+    return read(matches[0]);
+  };
   const rows = main.querySelectorAll("#details .feature-list > [id], #details .option-list > [id]");
   if (rows.length > 100) throw new Error("The authored feature count exceeded the audit limit.");
   return {
-    headline: read(main.querySelector(".hero-copy h1")),
-    sub: read(main.querySelector(".hero-copy .hero-sub")),
-    quote: read(main.querySelector(".quote-section blockquote p")),
+    headline: slot(main, ".hero-copy h1"),
+    sub: slot(main, ".hero-copy .hero-sub"),
+    quote: slot(main, ".quote-section blockquote p"),
     features: [...rows].map((row) => ({
-      title: read(row.querySelector("h3")),
-      body: read(row.querySelector(":scope > p")),
+      title: slot(row, "h3"),
+      body: slot(row, ":scope > p"),
     })),
   };
 }

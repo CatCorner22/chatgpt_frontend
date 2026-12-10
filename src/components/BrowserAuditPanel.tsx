@@ -198,9 +198,9 @@ export function BrowserAuditPanel() {
               </div>
               <p role="status" className="text-sm tabular-nums">
                 {report.summary.scenarioCount}{" "}
-                {report.summary.scenarioCount === 1 ? "scenario" : "scenarios"} ·{" "}
-                {failureCount} {failureCount === 1 ? "finding needs" : "findings need"} attention ·{" "}
-                {unknownCount} not measured
+                {report.summary.scenarioCount === 1 ? "scenario" : "scenarios"} · {failureCount}{" "}
+                {failureCount === 1 ? "finding needs" : "findings need"} attention · {unknownCount}{" "}
+                not measured
               </p>
             </div>
             <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">

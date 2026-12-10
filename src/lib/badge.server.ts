@@ -4,6 +4,7 @@ import { designId } from "./launch";
 import { stampStatus } from "./signing.server";
 import { grabSiteSources } from "./watchtower.server";
 import { siteBadge, type BadgeCheck, type PageCheck } from "./badge";
+import { WEEK_MS } from "./watchtower";
 
 // Measured only, no AI: the same evidence on issue and on every weekly re-check.
 // Covers the page plus up to 9 same-site pages it links to; every one must pass.
@@ -58,7 +59,7 @@ export async function recheckBadge(id: string) {
   const { data: claimed } = await supabaseAdmin.rpc("claim_badge", { _id: id });
   if (!claimed) return;
   const now = new Date();
-  const next = new Date(now.getTime() + 604800000).toISOString();
+  const next = new Date(now.getTime() + WEEK_MS).toISOString();
   const history = Array.isArray(row.history) ? row.history.slice(-11) : [];
   try {
     const e = await evaluateBadge(row.url, row.tokens);

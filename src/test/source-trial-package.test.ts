@@ -716,6 +716,14 @@ describe("portable source trial recipient checks", () => {
     expect(cli("patch").status).not.toBe(0);
     expect(await snapshot(f.project)).toEqual(start);
     await rm(rules);
+    // This bundled license has CRLF bytes. A blanket LF rule conflicts with its exact digest.
+    const underLf = await snapshot(f.project);
+    const rejected = cli("patch");
+    expect(rejected.status).not.toBe(0);
+    expect(rejected.stderr).toMatch(/ibm-plex-sans-[a-f0-9]+\.txt/);
+    expect(await snapshot(f.project)).toEqual(underLf);
+    // The owner of this fixture keeps vendor licenses byte-exact and React source LF.
+    await writeFile(join(f.project, ".gitattributes"), "* text=auto eol=lf\n*.txt -text -eol\n");
     const result = cli("patch");
     expect(result.status, result.stderr).toBe(0);
     expect(verify(f.bundle, f.project, "after").status).toBe(0);

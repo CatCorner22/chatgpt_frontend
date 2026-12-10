@@ -1,4 +1,4 @@
-import type { File, JSXElement, Node } from "@babel/types";
+import type { File, Function as BabelFunction, JSXElement, Node } from "@babel/types";
 import { classIdentifier, requireTrial } from "./source-trial-model";
 
 const pageShape =
@@ -15,11 +15,125 @@ const functionKinds = new Set([
   "ClassPrivateMethod",
 ]);
 
+function isFunction(node: Node): node is BabelFunction {
+  return functionKinds.has(node.type);
+}
+
 function closestFunction(node: Node, parents: ReadonlyMap<Node, Node | null>): Node | null {
   for (let parent = parents.get(node); parent; parent = parents.get(parent)) {
-    if (functionKinds.has(parent.type)) return parent;
+    if (isFunction(parent)) return parent;
   }
   return null;
+}
+
+/** Visit assignment destinations only. Object keys, member accesses and default values are reads. */
+function namesBinding(target: Node | null | undefined, name: string): boolean {
+  const pending = target ? [target] : [];
+  while (pending.length) {
+    const node = pending.pop()!;
+    switch (node.type) {
+      case "Identifier":
+        if (node.name === name) return true;
+        break;
+      case "ArrayPattern":
+        for (const item of node.elements) if (item) pending.push(item);
+        break;
+      case "ObjectPattern":
+        for (const item of node.properties)
+          pending.push(item.type === "RestElement" ? item.argument : item.value);
+        break;
+      case "AssignmentPattern":
+        pending.push(node.left);
+        break;
+      case "RestElement":
+        pending.push(node.argument);
+        break;
+      case "TSParameterProperty":
+        pending.push(node.parameter);
+        break;
+      case "ParenthesizedExpression":
+      case "TSAsExpression":
+      case "TSTypeAssertion":
+      case "TSNonNullExpression":
+      case "TSSatisfiesExpression":
+        pending.push(node.expression);
+        break;
+    }
+  }
+  return false;
+}
+
+function declarationScope(node: Node, parents: ReadonlyMap<Node, Node | null>, hoisted: boolean) {
+  for (let parent = parents.get(node); parent; parent = parents.get(parent)) {
+    if (parent.type === "StaticBlock" || parent.type === "TSModuleBlock") return parent;
+    if (hoisted) {
+      if (isFunction(parent)) return parent.body;
+    } else if (
+      parent.type === "BlockStatement" ||
+      parent.type === "SwitchCase" ||
+      parent.type === "ForStatement" ||
+      parent.type === "ForOfStatement" ||
+      parent.type === "ForInStatement"
+    ) {
+      return parent.type === "SwitchCase" ? parents.get(parent) : parent;
+    }
+  }
+  return null;
+}
+
+function reassignsBinding(
+  declaration: Node,
+  name: string,
+  parents: ReadonlyMap<Node, Node | null>,
+) {
+  const writes: Node[] = [];
+  const shadows = new Set<Node>();
+  for (const node of parents.keys()) {
+    if (
+      node.type === "AssignmentExpression" ||
+      node.type === "ForInStatement" ||
+      node.type === "ForOfStatement"
+    ) {
+      if (namesBinding(node.left, name)) writes.push(node.left);
+    } else if (node.type === "UpdateExpression") {
+      if (namesBinding(node.argument, name)) writes.push(node.argument);
+    } else if (
+      node.type === "VariableDeclaration" &&
+      node.declarations.some((item) => namesBinding(item.id, name))
+    ) {
+      const scope = declarationScope(node, parents, node.kind === "var");
+      if (scope) shadows.add(scope);
+    } else if (node.type === "CatchClause" && namesBinding(node.param, name)) {
+      shadows.add(node);
+    }
+    if (isFunction(node) && node.params.some((param) => namesBinding(param, name)))
+      shadows.add(node);
+    if (
+      node !== declaration &&
+      (node.type === "ClassDeclaration" || node.type === "FunctionDeclaration") &&
+      node.id?.name === name
+    ) {
+      const scope = declarationScope(node, parents, false);
+      if (scope) shadows.add(scope);
+    }
+    if (
+      (node.type === "ClassExpression" || node.type === "FunctionExpression") &&
+      node.id?.name === name
+    )
+      shadows.add(node);
+  }
+  return writes.some((target) => {
+    for (let parent = parents.get(target); parent; parent = parents.get(parent)) {
+      // Case-block bindings start after the switch discriminant has been evaluated.
+      if (
+        shadows.has(parent) &&
+        !(parent.type === "SwitchStatement" && parent.discriminant === target)
+      )
+        return false;
+      target = parent;
+    }
+    return true;
+  });
 }
 
 /** Resolve only a local component whose identity and single JSX root can be read without running it. */
@@ -43,18 +157,6 @@ export function readTrialComponent(
       const declaration =
         statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
       if (declaration?.type === "FunctionDeclaration" && declaration.id?.name === name) {
-        // A function binding can be reassigned. Only accept an unambiguous declaration/export pair.
-        const binding = declaration.id;
-        requireTrial(
-          !Array.from(parents.keys()).some(
-            (node) =>
-              node.type === "Identifier" &&
-              node.name === name &&
-              node !== binding &&
-              node !== exported,
-          ),
-          pageShape,
-        );
         page = declaration;
         break;
       }
@@ -80,6 +182,8 @@ export function readTrialComponent(
       !page.generator,
     pageShape,
   );
+  if (page.type === "FunctionDeclaration")
+    requireTrial(!reassignsBinding(page, name, parents), pageShape);
   if (page.body.type !== "BlockStatement") {
     requireTrial(page.body.type === "JSXElement", returnShape);
     return { name, root: page.body };

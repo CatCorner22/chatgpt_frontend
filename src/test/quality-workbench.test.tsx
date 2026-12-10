@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { flushRouterDrafts } from "@/hooks/useDraftExitSave";
@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
 afterEach(cleanup);
 
 describe("quality workbench evidence", () => {
-  it("shows a mismatched owner brief when the browser receipt is imported", async () => {
+  it("counts a mismatched brief and skips an unrequested copy check", async () => {
     render(<QualityWorkbench />);
     const report = {
       kind: "north-star-browser-audit",
@@ -52,16 +52,30 @@ describe("quality workbench evidence", () => {
         expectedContentSha256: "b".repeat(64),
       },
     };
-    const json = JSON.stringify(report);
-    const file = new File([json], "report.json");
-    Object.defineProperty(file, "text", { value: async () => json });
-    fireEvent.change(screen.getByLabelText("Browser audit JSON file"), {
-      target: { files: [file] },
-    });
+    const upload = (data: unknown) => {
+      const json = JSON.stringify(data);
+      const file = new File([json], "report.json");
+      Object.defineProperty(file, "text", { value: async () => json });
+      fireEvent.change(screen.getByLabelText("Browser audit JSON file"), {
+        target: { files: [file] },
+      });
+    };
+    upload(report);
     expect(await screen.findByRole("heading", { name: "Approved copy comparison" })).toBeVisible();
     expect(screen.getByText(/The repair price changed/)).toBeVisible();
     expect(screen.getByText(/1 finding needs attention/)).toBeVisible();
     expect(screen.getByLabelText("Compare approved copy JSON")).toBeInTheDocument();
+    const measured = "No independent owner content was supplied.";
+    upload({
+      ...report,
+      frozenFile: [{ id: "task-fact", status: "could-not-measure", measured }],
+      frozenFileEvidence: { ...report.frozenFileEvidence, expectedContentSha256: null },
+    });
+    expect(await screen.findByText(measured, { exact: false })).toBeVisible();
+    const comparison = within(screen.getByRole("region", { name: "Approved copy comparison" }));
+    expect(comparison.getByText("Not applicable.")).toBeVisible();
+    expect(screen.getByText(/0 findings need attention · 0 not measured/)).toBeVisible();
+    expect(screen.queryByLabelText("Compare approved copy JSON")).toBeNull();
   });
   it("finds static sample defects without pretending layout checks ran", () => {
     render(<QualityWorkbench />);

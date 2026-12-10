@@ -105,9 +105,15 @@ export function ownerCopyObservation(report: BrowserAudit) {
   if (observations.length === 0) return null;
   const evidence = report.frozenFileEvidence;
   const observation = observations[0]!;
+  // The file runner records this optional comparison as unmeasured when no copy was supplied.
+  const notRequested =
+    evidence?.expectedContentSha256 === null &&
+    observation.status === "could-not-measure" &&
+    observation.measured === "No independent owner content was supplied.";
   if (
     observations.length !== 1 ||
-    !evidence?.expectedContentSha256 ||
+    !evidence ||
+    (evidence.expectedContentSha256 === null && !notRequested) ||
     evidence.htmlSha256 !== report.entryHtml?.sha256 ||
     !report.scenarios.some((scenario) => scenario.id === evidence.scenarioId)
   ) {
@@ -118,7 +124,7 @@ export function ownerCopyObservation(report: BrowserAudit) {
     };
   }
   return {
-    status: observation.status,
+    status: notRequested ? ("not-applicable" as const) : observation.status,
     measured: observation.measured,
     ownerDigest: evidence.expectedContentSha256,
   };

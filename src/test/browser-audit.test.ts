@@ -64,6 +64,36 @@ describe("imported browser audit data", () => {
       },
     ];
     expect(ownerCopyObservation(parse({ frozenFile: positive }))?.status).toBe("holds");
+    const noInput = {
+      id: "task-fact",
+      status: "could-not-measure",
+      measured: "No independent owner content was supplied.",
+    };
+    const noDigest = { ...input.frozenFileEvidence, expectedContentSha256: null };
+    const compare = (row: typeof noInput, evidence: object | undefined) =>
+      ownerCopyObservation(parse({ frozenFile: [row], frozenFileEvidence: evidence }));
+    expect(compare(noInput, noDigest)).toEqual({
+      status: "not-applicable",
+      measured: noInput.measured,
+      ownerDigest: null,
+    });
+    for (const evidence of [undefined, { ...noDigest, htmlSha256: "c".repeat(64) }]) {
+      expect(compare(noInput, evidence)?.status).toBe("could-not-measure");
+    }
+    expect(compare({ ...noInput, status: "fails" }, noDigest)?.status).toBe("could-not-measure");
+    expect(compare({ ...noInput, measured: "The page could not be read." }, noDigest)?.status).toBe(
+      "could-not-measure",
+    );
+    const emptyCopy = {
+      ...noInput,
+      measured:
+        "The owner record has no headline, supporting sentence, quotation, or feature to compare.",
+    };
+    expect(compare(emptyCopy, input.frozenFileEvidence)).toEqual({
+      status: "could-not-measure",
+      measured: emptyCopy.measured,
+      ownerDigest: input.frozenFileEvidence.expectedContentSha256,
+    });
     for (const evidence of [
       undefined,
       { ...input.frozenFileEvidence, version: 1 },

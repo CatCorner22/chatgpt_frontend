@@ -31,6 +31,12 @@ describe("local React component exports", () => {
     `export const Repair = () => { const helper = () => { return 1; }; helper(); return ${root}; }; export default Repair;`,
     `function Repair() { return ${root}; } export default Repair;`,
     `export default function Repair() { return ${root}; }`,
+    `function Repair() { return ${root}; } Repair.displayName = "Repair"; export default Repair;`,
+    `function Repair() { return ${root}; } const preview = () => Repair(); register(Repair); export default Repair;`,
+    `function Repair() { return ${root}; } const { Repair: alias } = metadata; const config = { Repair }; export default Repair;`,
+    `function Repair() { return ${root}; } function local(Repair: number) { Repair++; } { let Repair; ({ value: Repair } = data); } export default Repair;`,
+    `function Repair() { return ${root}; } let other; ({ Repair: other = Repair } = data); export default Repair;`,
+    `function Repair() { return ${root}; } class Counter { constructor(public Repair: number) { Repair++; } } export default Repair;`,
   ])("prepares and re-verifies the exact component supplied by the owner", async (declaration) => {
     const files = source(declaration);
     const trial = await prepareSourceTrial(files, design);
@@ -51,6 +57,15 @@ describe("local React component exports", () => {
     `const Repair = memo(() => ${root}); export default Repair;`,
     `export default Repair; const Repair = () => ${root};`,
     `function Repair() { return ${root}; } Repair = alternate; export default Repair;`,
+    `export default function Repair() { return ${root}; } Repair = alternate;`,
+    `function Repair() { return ${root}; } Repair ||= alternate; export default Repair;`,
+    `function Repair() { return ${root}; } Repair++; export default Repair;`,
+    `function Repair() { return ${root}; } ({ Repair } = replacement); export default Repair;`,
+    `function Repair() { return ${root}; } ({ renderer: [Repair = alternate] } = replacement); export default Repair;`,
+    `function Repair() { return ${root}; } [first, ...Repair] = choices; export default Repair;`,
+    `function Repair() { return ${root}; } for (Repair of replacements) {} export default Repair;`,
+    `function Repair() { return ${root}; } function replace() { Repair = alternate; } export default Repair;`,
+    `function Repair() { return ${root}; } function replace(initial = (Repair = alternate)) { var Repair; } export default Repair;`,
     `export default () => ${root};`,
     'export { default } from "./Other";',
   ])("declines an unresolved component or ambiguous layout", (declaration) => {

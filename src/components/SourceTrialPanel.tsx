@@ -455,6 +455,11 @@ export function SourceTrialPanel({
               <code>styles.title</code> and <code>styles["title"]</code> work for named classes.
             </p>
             <p className="mt-2">
+              The CSS module can adjust padding, margins, or gaps at a single min-width or max-width
+              breakpoint per media rule. Use a plain local class and nonnegative lengths in px, em,
+              or rem, or use zero. Focus preserves those rules in the proposal.
+            </p>
+            <p className="mt-2">
               A feedback message can switch between two other classes defined in the same CSS
               module. Use a <code>div</code>, <code>span</code> or <code>small</code> without nested
               elements, with <code>role="status"</code> or <code>role="alert"</code>. For example,{" "}

@@ -2,7 +2,7 @@ import { parse } from "@babel/parser";
 import { readTrialComponent } from "./source-trial-component";
 import type { File, ImportDeclaration, JSXAttribute, JSXElement, Node } from "@babel/types";
 import parseCss from "postcss/lib/parse";
-import type { Root } from "postcss";
+import type { Root, Rule } from "postcss";
 import {
   classIdentifier,
   hasHiddenSourceText,
@@ -101,9 +101,24 @@ type NativeElement = {
   end: number | null;
   inlineStyle: boolean;
   hidden: boolean;
+  excludedFromAccessibility: boolean;
+  disabled: boolean;
   ancestors: readonly NativeElement[];
   primary: boolean;
 };
+
+function literalAttribute(attribute: JSXAttribute["value"] | undefined) {
+  if (attribute === null) return true; // A bare JSX attribute is the boolean true.
+  const node = attribute?.type === "JSXExpressionContainer" ? attribute.expression : attribute;
+  if (
+    node?.type === "StringLiteral" ||
+    node?.type === "BooleanLiteral" ||
+    node?.type === "NumericLiteral"
+  )
+    return node.value;
+  if (node?.type === "NullLiteral") return null;
+  return undefined;
+}
 
 function moduleClass(node: Node | undefined, alias: string, allowedAliases: Set<Node>): string {
   requireTrial(
@@ -192,6 +207,8 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
       }
     }
     const buttonType = attrs.get("type");
+    const hidden = literalAttribute(attrs.get("hidden"));
+    const ariaHidden = literalAttribute(attrs.get("aria-hidden"));
     const primary =
       (name.name === "a" && attrs.has("href")) ||
       (name.name === "button" &&
@@ -204,7 +221,12 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
       feedbackClasses,
       end,
       inlineStyle: attrs.has("style"),
-      hidden: attrs.has("hidden"),
+      hidden: hidden === undefined ? attrs.has("hidden") : Boolean(hidden),
+      excludedFromAccessibility:
+        Boolean(literalAttribute(attrs.get("inert"))) ||
+        ariaHidden === true ||
+        (typeof ariaHidden === "string" && ariaHidden.toLowerCase() === "true"),
+      disabled: Boolean(literalAttribute(attrs.get("disabled"))),
       ancestors,
       primary,
     };
@@ -222,6 +244,23 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
     );
   }
   return elements;
+}
+
+function isDisabledSubmit(action: NativeElement): boolean {
+  if (action.tag !== "button") return false;
+  return (
+    action.disabled ||
+    action.ancestors.some((ancestor, index) => {
+      if (ancestor.tag !== "fieldset" || !ancestor.disabled) return false;
+      const firstLegend = ancestor.node.children.find(
+        (child) =>
+          child.type === "JSXElement" &&
+          child.openingElement.name.type === "JSXIdentifier" &&
+          child.openingElement.name.name === "legend",
+      );
+      return (action.ancestors[index + 1] ?? action).node !== firstLegend;
+    })
+  );
 }
 
 function labelFor(element: NativeElement): string {
@@ -256,22 +295,42 @@ function oneRole(elements: NativeElement[], role: string): NativeElement & { cla
 
 type Style = { state: boolean; property: string; value: string };
 
+const trialLength = /^(?:0|(?:\d*\.\d+|\d+)(?:px|em|rem))$/i;
+const widthCondition = /^\(\s*(?:min|max)-width\s*:\s*([^\s()]+)\s*\)$/i;
+const spacingSide = /^(?:margin|padding)-(?:top|right|bottom|left|(?:block|inline)-(?:start|end))$/;
+
+function isResponsiveSpacing(property: string, value: string): boolean {
+  let maxValues: number;
+  if (property === "margin" || property === "padding") maxValues = 4;
+  else if (/^(?:gap|(?:margin|padding)-(?:block|inline))$/.test(property)) maxValues = 2;
+  else if (property === "row-gap" || property === "column-gap" || spacingSide.test(property))
+    maxValues = 1;
+  else return false;
+  const values = value.split(/\s+/);
+  return values.length <= maxValues && values.every((part) => trialLength.test(part));
+}
+
 function readStyles(css: string): Map<string, Style[]> {
   const styles = new Map<string, Style[]>();
   let rules = 0;
   let declarations = 0;
-  for (const rule of parseStylesheet(css).nodes) {
-    if (rule.type === "comment") continue;
-    requireTrial(rule.type === "rule", "Use a flat CSS module without at-rules or imports.");
+  const countRule = () =>
     requireTrial(++rules <= 500, "The CSS module has too many rules for a source trial.");
+  function readRule(rule: Rule, responsive: boolean) {
+    countRule();
     const match = stateSelector.exec(rule.selector);
     requireTrial(
       match,
       "Use local class selectors and supported interaction states in the CSS module.",
     );
+    requireTrial(
+      !responsive || !match[2],
+      "Use ordinary local class selectors inside a width media query.",
+    );
     const className = match[1]!;
     const entries = styles.get(className) ?? [];
-    styles.set(className, entries);
+    // Breakpoint-only declarations cannot establish the base styles used for a trial.
+    if (!responsive) styles.set(className, entries);
     for (const declaration of rule.nodes) {
       if (declaration.type === "comment") continue;
       requireTrial(
@@ -286,7 +345,40 @@ function readStyles(css: string): Map<string, Style[]> {
           !declaration.raws.important,
         "CSS composition or unrecognized declarations need developer review.",
       );
-      entries.push({ state: !!match[2], property, value: declaration.value.trim() });
+      const value = declaration.value.trim();
+      if (responsive) {
+        requireTrial(
+          isResponsiveSpacing(property, value),
+          "Width media queries may change only margin, padding or gap with nonnegative px, em, rem or zero values.",
+        );
+      } else {
+        entries.push({ state: !!match[2], property, value });
+      }
+    }
+  }
+  for (const node of parseStylesheet(css).nodes) {
+    if (node.type === "comment") continue;
+    if (node.type === "rule") {
+      readRule(node, false);
+      continue;
+    }
+    requireTrial(
+      node.type === "atrule" && node.name.toLowerCase() === "media" && node.nodes,
+      "Use a flat CSS module with only simple width media queries. Other at-rules or imports need developer review.",
+    );
+    countRule();
+    const condition = widthCondition.exec(node.params);
+    requireTrial(
+      condition && trialLength.test(condition[1]!),
+      "Use a single min-width or max-width condition with a nonnegative px, em, rem or zero value.",
+    );
+    for (const child of node.nodes) {
+      if (child.type === "comment") continue;
+      requireTrial(
+        child.type === "rule",
+        "Use local class rules directly inside a width media query.",
+      );
+      readRule(child, true);
     }
   }
   return styles;
@@ -442,6 +534,16 @@ export function analyzeSourceTrial(files: readonly SourceTrialFile[]) {
     "primary link or submit button",
   );
   const selected = [wrapper, heading, body, action];
+  requireTrial(
+    [heading, body, action].every(
+      (role) => ![role, ...role.ancestors].some((node) => node.excludedFromAccessibility),
+    ),
+    "A selected role or its ancestor is inert or hidden from assistive technology. Choose an accessible page state for this trial.",
+  );
+  requireTrial(
+    !isDisabledSubmit(action),
+    "The selected submit button is disabled. Choose a page state with an available primary action.",
+  );
   for (const selectedElement of selected) {
     requireTrial(
       !elements.some(

@@ -2,6 +2,7 @@ import { focusLocalStorage } from "@/lib/browser-storage";
 import { z } from "zod";
 import { normalizeTokens } from "./design";
 import { safeUrl } from "./critic";
+import { WEEK_MS } from "./watchtower";
 
 export const TASKS = [
   { id: "main", label: "The main visitor task works from start to finish" },
@@ -212,7 +213,7 @@ export function weeklyTotals(records: ProgressRecord[], now: string) {
     date.getUTCDate() - ((day + 6) % 7),
   );
   const inWeek = (value: string) =>
-    Date.parse(value) >= start && Date.parse(value) < start + 604800000;
+    Date.parse(value) >= start && Date.parse(value) < start + WEEK_MS;
   return {
     completed: records.filter((r) => inWeek(r.completedAt)).length,
     launched: records.filter((r) => r.details.launchedAt && inWeek(r.details.launchedAt)).length,

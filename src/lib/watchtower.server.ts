@@ -1,5 +1,6 @@
 import { analyzePage, safeUrl } from "./critic";
 import { grabPublicDocument, grabPublicPage } from "./public-page.server";
+import { WEEK_MS } from "./watchtower";
 
 // No AI calls in recurring checks: deterministic, bounded and no credit surprises.
 export async function grabSiteSources(input: string) {
@@ -70,7 +71,7 @@ export async function checkWatchedSite(id: string, ownerId?: string) {
           },
         ],
         checked_at: now.toISOString(),
-        next_check: new Date(now.getTime() + 604800000).toISOString(),
+        next_check: new Date(now.getTime() + WEEK_MS).toISOString(),
         error: null,
         lease_until: null,
       })
@@ -83,7 +84,7 @@ export async function checkWatchedSite(id: string, ownerId?: string) {
       .from("watched_sites")
       .update({
         error: message,
-        next_check: new Date(now.getTime() + 604800000).toISOString(),
+        next_check: new Date(now.getTime() + WEEK_MS).toISOString(),
         lease_until: null,
       })
       .eq("id", id);

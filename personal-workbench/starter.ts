@@ -2,6 +2,8 @@ import { printDesign } from "./print-design.ts";
 import { studioDesign } from "./studio-design.ts";
 import { directory } from "./directory.ts";
 import { directoryStyle } from "./directory-style.ts";
+import { compositionStyle } from "./composition.ts";
+import { isPhotoSource } from "./photo.ts";
 
 export type Kind = "app" | "website" | "directory";
 export const primaryAction = {
@@ -17,6 +19,10 @@ export type Starter = {
   entries: string;
   color: keyof typeof colors;
   design?: Design;
+  layout?: "Flow" | "Split";
+  typeface?: "Original" | "Serif" | "Sans";
+  photo?: { src: string; alt: string } | undefined;
+  focal?: "Top" | "Center" | "Bottom" | "Fit" | undefined;
 };
 export function designOf(draft: Starter): Design {
   return designs.find((choice) => choice === draft.design) ?? "Classic";
@@ -166,6 +172,10 @@ function landscape(app: boolean) {
 
 export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment) {
   const title = escapeText(draft.title);
+  const photo =
+    draft.photo && isPhotoSource(draft.photo.src)
+      ? `<img class="cover-photo" alt="${escapeText(draft.photo.alt).replaceAll('"', "&quot;")}" src="${draft.photo.src}">\n`
+      : "";
   const [accent, tint] = colors[draft.color];
   const lines = draft.entries.split("\n").filter((line) => line.trim());
   const app = kind !== "website";
@@ -208,12 +218,12 @@ progress{width:100%;display:block;margin:.75rem 0}
 form{margin:1.5rem 0 .75rem}
 .row{display:flex;gap:.6rem;margin-top:.4rem;flex-wrap:wrap}
 input[type=text]{min-width:0;flex:1 1 8rem;border:1px solid #70898b;border-radius:.5rem;font:inherit;min-height:44px;padding:.5rem}
-${landscape(app)}${theme ? theme(app, accent, tint) : ""}${kind === "directory" ? directoryStyle(design, accent, tint) : ""}
+${landscape(app)}${theme ? theme(app, accent, tint) : ""}${kind === "directory" ? directoryStyle(design, accent, tint) : ""}${compositionStyle(kind, draft, adjustment)}
 </style>
 </head>
 <body><main id="top" tabindex="-1">
 <h1>${title}</h1>
 <p>${escapeText(draft.summary)}</p>
-${kind === "directory" ? directory(lines) : app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
+${photo}${kind === "directory" ? directory(lines) : app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
 </main></body></html>`;
 }

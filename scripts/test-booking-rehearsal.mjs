@@ -32,7 +32,13 @@ const env = Object.fromEntries(
     ([name]) => !name.startsWith("GIT_") && !["NODE_OPTIONS", "NODE_PATH"].includes(name),
   ),
 );
-const run = (exe, args) => exec(exe, args, { cwd: project, env, timeout: 120000 });
+function run(exe, args) {
+  if (process.platform === "win32" && exe === "npm") {
+    const cli = join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
+    return run(process.execPath, [cli, ...args]);
+  }
+  return exec(exe, args, { cwd: project, env, timeout: 120000 });
+}
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const browser = await launchTestBrowser();
 const errors = [];
@@ -464,6 +470,7 @@ try {
   await receivePackages();
   await run("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"]);
   await run("git", ["init", "--quiet"]);
+  await run("git", ["config", "--local", "core.autocrlf", "false"]);
   const verify = (phase) => run(process.execPath, [join(bundle, "verify.mjs"), phase, project]);
   const patch = async (file) => {
     await run("git", ["apply", "--check", join(bundle, file)]);

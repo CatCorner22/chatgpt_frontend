@@ -38,6 +38,6 @@ describe("Lovable-only AI code stays in one place", () => {
       }
     };
     walk("src");
-    expect(hits).toEqual(["src/lib/ai.server.ts"]);
+    expect(hits).toEqual([join("src", "lib", "ai.server.ts")]);
   });
 });

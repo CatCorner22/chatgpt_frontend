@@ -1,5 +1,6 @@
 import { AppWindow, PanelsTopLeft, PencilRuler } from "lucide-react";
 import { colors, designOf, examples, type Kind, type Starter } from "./starter";
+import { projectDraft } from "./project-file";
 export const choices = {
   app: {
     label: "New app",
@@ -84,13 +85,7 @@ export function loadStarter(kind: Kind): Starter {
       typeof saved.color === "string" &&
       Object.hasOwn(colors, saved.color)
     )
-      return {
-        title: saved.title,
-        summary: saved.summary,
-        entries: saved.entries,
-        color: saved.color,
-        design: designOf(saved),
-      };
+      return projectDraft({ ...saved, design: designOf(saved) });
   } catch {
     // The starter is usable with memory-only storage, too.
   }

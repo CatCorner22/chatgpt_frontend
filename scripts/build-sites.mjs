@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import ts from "typescript";
@@ -66,7 +66,7 @@ function verifyWorkerClosure(server) {
       }
       const target = resolve(dirname(path), ref);
       const local = relative(server, target);
-      if (local === ".." || local.startsWith("../") || isAbsolute(local))
+      if (local === ".." || local.startsWith(".." + sep) || isAbsolute(local))
         throw new Error(`Worker import escapes server output: ${ref}`);
       if (!existsSync(target) || !statSync(target).isFile())
         throw new Error(`Missing Worker module ${ref} from ${path}`);
@@ -105,7 +105,7 @@ function declaredPublicAssets(server, publicDirectory) {
     if (
       !path.startsWith("/") ||
       local === ".." ||
-      local.startsWith("../") ||
+      local.startsWith(".." + sep) ||
       isAbsolute(local) ||
       !existsSync(target) ||
       !statSync(target).isFile()
@@ -140,7 +140,10 @@ function sourceContract(root) {
       "Focus needs a Worker deployment; remove static from the source hosting manifest",
     );
   const config = readJson(join(root, ".output/server/wrangler.json"));
-  if (config.assets?.binding !== "ASSETS" || config.assets?.directory !== "../public")
+  if (
+    config.assets?.binding !== "ASSETS" ||
+    (config.assets.directory !== "../public" && config.assets.directory !== join("..", "public"))
+  )
     throw new Error("Nitro must declare ASSETS at ../public");
   if (!config.compatibility_flags?.includes("nodejs_compat"))
     throw new Error("Nitro Worker requires nodejs_compat");
@@ -159,7 +162,7 @@ export function validateSitesArtifact(root = scriptRoot) {
   for (const directory of ["server", "public"]) {
     for (const source of filesUnder(join(output, directory))) {
       const name = relative(output, source);
-      if (name === "server/wrangler.json") continue;
+      if (name === join("server", "wrangler.json")) continue;
       const target = join(dist, name);
       if (!existsSync(target) || digest(source) !== digest(target))
         throw new Error(`Asset bytes changed or missing: ${name}`);

@@ -1,0 +1,337 @@
+.layout-review .design-desk {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+}
+@media (min-width: 920px) {
+  .layout-review .design-desk {
+    grid-template-columns: minmax(18rem, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+.layout-trials {
+  display: grid;
+  gap: 0.5rem;
+}
+.layout-trials button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+.layout-trials button small {
+  display: block;
+  color: inherit;
+}
+.layout-trials b {
+  font-variant-numeric: tabular-nums;
+}
+.layout-review p {
+  max-width: 75ch;
+}
+.layout-review button[aria-pressed="true"]:hover {
+  background: #155a61;
+}
+.design-bar button[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+.starter-preview iframe.full[data-layout="Split"] {
+  min-height: 37rem;
+}
+.project-file,
+.design-desk,
+.live-draft,
+.file-tools,
+.starter-plan {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-file.edition-card {
+  margin: 1rem 0;
+  padding: 1rem 1.3rem;
+  background: #f9fcfd;
+}
+.project-file .project-choice {
+  padding-top: 1.1rem;
+  margin-top: 1rem;
+  border-top: 1px solid #c7dadd;
+}
+.project-choice h2 svg {
+  margin-right: 0.5rem;
+}
+.file-tools,
+.desk-top,
+.desk-top > div,
+.layout-options,
+.edition-card button.file-action,
+.layout-options button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.file-tools > span,
+.save-hint,
+.live-draft > p {
+  font-size: 0.9rem;
+  color: #405964;
+}
+.edition-card button.file-action,
+.appearance .layout-options button {
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.72rem;
+}
+.edition-card button:disabled {
+  color: #53676a;
+  border-color: #c7d4d6;
+  background: #f4f7f8;
+}
+.edition-card .plan-tools button:last-of-type {
+  margin-left: auto;
+}
+.project-file [role="status"]:not(:empty) {
+  margin-top: 0.8rem;
+}
+.design-desk {
+  display: grid;
+  grid-template-columns: minmax(23.5rem, 0.87fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: clamp(1rem, 2.1vw, 1.65rem);
+}
+.design-desk .starter-plan {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  padding: clamp(1rem, 2vw, 1.65rem);
+}
+.design-desk .starter-plan h2 {
+  margin-bottom: 0.85rem;
+}
+.design-desk .starter-plan label {
+  margin-block: 0.32rem;
+  min-width: 0;
+}
+.design-desk .save-hint {
+  margin: 0.65rem 0 0.75rem;
+}
+.app-options {
+  max-width: none;
+  margin-inline: 0;
+}
+.appearance {
+  border: none;
+  border-top: 1px solid #c6d7da;
+  padding: 0.8rem 0 0.45rem;
+  margin: 0.65rem 0 0;
+  min-inline-size: 0;
+}
+.appearance legend {
+  font:
+    500 1.42rem/1.3 Georgia,
+    serif;
+  padding: 0 0.8rem 0 0;
+}
+.look-list,
+.type-row {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.type-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0.45rem 0;
+}
+.appearance .look-list button {
+  display: grid;
+  gap: 0.35rem;
+  text-align: center;
+  padding: 0.3rem 0.3rem 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 0;
+  width: 100%;
+  border-radius: 0.65rem;
+}
+.look-list button span {
+  display: grid;
+  place-items: center;
+  min-height: 3.25rem;
+  font-size: 1.45rem;
+  border-radius: 0.4rem;
+  line-height: 1.1;
+  background: #e8f4f4;
+  color: #144a50;
+}
+.look-list [data-look="Studio"] span {
+  background:
+    repeating-radial-gradient(
+      ellipse at 95% -10%,
+      transparent 0 6px,
+      #bfade02a 6px 7px,
+      transparent 7px 10px
+    ),
+    #241e31;
+  color: #e9cdff;
+  letter-spacing: -0.06em;
+}
+.look-list [data-look="Print"] span {
+  background:
+    linear-gradient(#a5c1b4, #a5c1b4) center bottom 0.4rem / 72% 1px no-repeat,
+    #f1f7f5;
+  color: #203f37;
+  font:
+    500 1.6rem/1 Georgia,
+    serif;
+}
+.appearance [aria-pressed="true"],
+.appearance [aria-pressed="true"]:hover:enabled {
+  background: #eaf6f6;
+  color: #0e5057;
+  border-color: #10616b;
+  box-shadow: inset 0 0 0 1px #10616b;
+}
+.appearance .layout-options button {
+  flex: 1;
+  font-weight: 600;
+  min-width: 6.5rem;
+}
+.appearance .layout-options + small,
+.photo-edit small {
+  color: #465f66;
+  margin-top: 0.5rem;
+}
+.photo-edit {
+  margin-top: 1rem;
+  padding: 1rem 0 0;
+  border-top: 1px solid #d7e3e4;
+}
+.photo-edit img {
+  width: 4.25rem;
+  height: 3.1rem;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+.photo-edit [role="status"]:not(:empty),
+.photo-edit label {
+  margin-top: 0.75rem;
+}
+.live-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #fff;
+  border: 1px solid #bfd6db;
+  border-radius: 1rem;
+}
+.desk-top {
+  justify-content: space-between;
+  padding: 0.75rem 1.1rem;
+  color: #183c47;
+}
+.desk-top > div {
+  gap: 0.25rem;
+}
+.desk-top button {
+  border-radius: 0.55rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.desk-top button:hover {
+  background: #edf6f7;
+}
+.desk-top button[aria-pressed="true"] {
+  color: white;
+  background: #155a61;
+}
+.draft-ground {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 15rem;
+  max-height: 60vh;
+  overflow: auto;
+  padding: clamp(0.55rem, 1.1vw, 1.1rem);
+  border-block: 1px solid #d1e1e5;
+  background-color: #eaf2f5;
+  background-image: radial-gradient(#c7d9de 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.draft-holder {
+  min-width: 0;
+}
+.draft-empty {
+  max-width: 31ch;
+  margin: auto;
+  color: #35515b;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 0.6rem;
+}
+.scaled-draft {
+  margin: 0 auto;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  box-shadow: 0 2px 14px #163b4a20;
+  background: white;
+}
+.scaled-draft iframe,
+.starter-preview .scaled-draft iframe {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  display: block;
+  transform-origin: 0 0;
+  border: 0;
+  pointer-events: none;
+}
+.live-draft > p {
+  margin: 0.85rem 1rem;
+}
+@media (min-width: 880px) and (min-height: 720px) {
+  .live-draft {
+    position: sticky;
+    top: 9.8rem;
+    align-self: start;
+  }
+}
+@media (max-width: 879px) {
+  .design-desk {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 44rem;
+    margin: auto;
+  }
+  .app-options {
+    max-width: 44rem;
+  }
+  .desk-top {
+    padding: 0.6rem 0.85rem;
+  }
+}
+@media (max-width: 510px) {
+  .appearance .type-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .plan-tools button.file-action {
+    font-size: 0.89rem;
+    padding: 0.48rem;
+  }
+  .edition-card .plan-tools button:last-of-type {
+    margin-left: 0;
+  }
+  .look-list {
+    gap: 0.3rem;
+  }
+}
+@media (forced-colors: active) {
+  .appearance [aria-pressed="true"],
+  .desk-top button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}

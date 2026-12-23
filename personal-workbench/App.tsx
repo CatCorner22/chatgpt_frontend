@@ -12,19 +12,21 @@ import {
 import { downloadBlob } from "@/lib/download-blob";
 import EditionReview from "./EditionReview";
 import { Pathway, ProjectChoice, StarterEditor, StarterPreview } from "./Pathway";
+import { OpenProject } from "./ProjectFiles";
+import { usePlans } from "./plans";
 import {
   readWalk,
   saveWalk,
-  loadStarter,
   loadAppKind,
   saveAppKind,
   type AppKind,
   type Stop,
   type Project,
 } from "./walk";
-import { validStarter, type Kind } from "./starter";
+import { validStarter } from "./starter";
 import reverie from "../public/brand/reverie-map-guide.webp?inline";
 import "./style.css";
+import "./desk.css";
 import samplePage from "./FieldNotes.tsx?raw";
 import sampleCSS from "./FieldNotes.module.css?raw";
 
@@ -160,20 +162,7 @@ export function Workbench() {
   const [walk, setWalk] = useState(readWalk);
   const [appKind, setAppKind] = useState(loadAppKind);
   const [kindUnsaved, setKindUnsaved] = useState(false);
-  const [starters, setStarters] = useState(() => ({
-    app: loadStarter("app"),
-    directory: loadStarter("directory"),
-    website: loadStarter("website"),
-  }));
-  const [selectedRepairs, setSelectedRepairs] = useState<Record<Kind, string | null>>({
-    app: null,
-    directory: null,
-    website: null,
-  });
-  function changeStarter(kind: Kind, value: (typeof starters)[Kind]) {
-    setStarters((all) => ({ ...all, [kind]: value }));
-    setSelectedRepairs((all) => ({ ...all, [kind]: null }));
-  }
+  const { plans, change, history, unsaved, repairs, setRepairs } = usePlans();
   const { project, stop } = walk;
   const kind = project === "app" ? appKind : project === "website" ? "website" : null;
   function chooseApp(next: AppKind) {
@@ -185,7 +174,7 @@ export function Workbench() {
   const [config, setConfig] = useState(savedPlan ?? initialPlan);
   const [edit, setEdit] = useState(config);
   const previewReady = kind
-    ? validStarter(starters[kind])
+    ? validStarter(plans[kind].current)
     : project === "edit" && planAccepted && edit === config;
   const currentStop = stop === "preview" && !previewReady ? "plan" : stop;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -291,6 +280,16 @@ export function Workbench() {
           <img src={reverie} alt="Reverie reading her map." />
         </section>
         {currentStop === "choose" && <ProjectChoice choose={(choice) => go("plan", choice)} />}
+        {currentStop === "choose" && (
+          <OpenProject
+            drafts={plans}
+            open={(target, draft) => {
+              change(target, draft);
+              if (target !== "website") chooseApp(target);
+              go("plan", target === "website" ? "website" : "app");
+            }}
+          />
+        )}
         {project === "app" && currentStop === "plan" && (
           <div className="app-options">
             <div role="group" aria-label="App type">
@@ -320,8 +319,10 @@ export function Workbench() {
           <StarterEditor
             key={kind}
             kind={kind}
-            draft={starters[kind]}
-            change={(value) => changeStarter(kind, value)}
+            draft={plans[kind].current}
+            history={history(kind)}
+            storageIssue={!!unsaved[kind]}
+            change={(value, typing) => change(kind, value, typing)}
             preview={() => go("preview")}
           />
         )}
@@ -329,10 +330,11 @@ export function Workbench() {
           <StarterPreview
             key={kind}
             kind={kind}
-            draft={starters[kind]}
-            change={(value) => changeStarter(kind, value)}
-            selectedRepair={selectedRepairs[kind]}
-            selectRepair={(html) => setSelectedRepairs((all) => ({ ...all, [kind]: html }))}
+            draft={plans[kind].current}
+            change={(value) => change(kind, value)}
+            storageIssue={!!unsaved[kind]}
+            selectedRepair={repairs[kind] ?? null}
+            selectRepair={(html) => setRepairs((all) => ({ ...all, [kind]: html }))}
             go={go}
           />
         )}

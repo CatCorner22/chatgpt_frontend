@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { prepareSitesArtifact, validateSitesArtifact } from "../build-sites.mjs";
 
@@ -75,7 +76,7 @@ test("preserves every module and public asset plus logical storage declarations"
       d1: null,
       r2: "BUCKET",
     });
-    const worker = await import(join(root, "dist/server/index.js"));
+    const worker = await import(pathToFileURL(join(root, "dist/server/index.js")).href);
     assert.equal(await worker.default.fetch().text(), "42");
   });
 });
@@ -84,6 +85,15 @@ test("rejects a missing imported server chunk", () =>
   useFixture((root) => {
     rmSync(join(root, ".output/server/chunks/value.mjs"));
     assert.throws(() => prepareSitesArtifact(root), /Missing Worker module/);
+  }));
+
+test("keeps Worker imports within the server output on each host platform", () =>
+  useFixture((root) => {
+    writeFileSync(
+      join(root, ".output/server/chunks/value.mjs"),
+      'import "../../public/assets/app.js";',
+    );
+    assert.throws(() => prepareSitesArtifact(root), /escapes server output/);
   }));
 
 test("detects copied asset corruption and missing manifest", () =>

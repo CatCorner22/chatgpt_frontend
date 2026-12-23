@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["dist", ".output", ".vinxi", ".agent/**", "src/routeTree.gen.ts"],
+    ignores: ["dist", "artifacts", ".output", ".vinxi", ".agent/**", "src/routeTree.gen.ts"],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

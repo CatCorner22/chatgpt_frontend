@@ -6,6 +6,8 @@
 
 # Focus
 
+[Focus Personal Workbench](personal-workbench/README.md) builds an offline app for trying a reversible React/Vite change, consulting the tenth-edition guide, and comparing a local preview before and after a revision.
+
 A design studio for finding a visual direction, making it your own, and checking the result. This version builds on the supplied Focus project and includes an independent North Star kit.
 
 Meet **Reverie**, your gentle guide to Focus, in the welcome session or **Help → About Reverie** (`/reverie`). Her name means "a pleasant daydream."
@@ -176,3 +178,4 @@ Authored pages embed licensed Latin subsets for Instrument Serif / Instrument Sa
 Target's final step also offers an optional source trial for a supported React/Vite page and matching CSS module. The user selects two local files and their actual project paths, confirms recognized roles, and reviews exact proposed changes. The download contains forward/inverse patches, a hash-bound contract, a read-only Node checker and an LLM-ready agent handoff. Source stays in the mounted panel; Focus does not execute it, write GitHub or apply/deploy the patch. Next.js keeps the developer-guided handoff path. Read [source-trial scope and evidence](docs/SOURCE-TRIAL-RELEASE.md) before relying on the proposal.
 
 The same proposal can [check the two files returned by a coding assistant](docs/SOURCE-RETURN-RELEASE.md), distinguishing exact proposed bytes, originals, mixed stages and unexpected differences. This local comparison does not certify the recipient's report, tests or deployment. Keep the original files to recreate the proposal after leaving Target.
+

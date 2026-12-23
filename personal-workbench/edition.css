@@ -1,0 +1,209 @@
+.edition-layout {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+.edition-card {
+  min-inline-size: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #cadadd;
+  border-radius: 1rem;
+  background: #fff;
+  color: #18313a;
+}
+.edition-card h2 {
+  margin: 0 0 0.6rem;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.6rem, 3vw, 2rem);
+}
+.edition-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.edition-card > p,
+.edition-card details > p {
+  max-width: 72ch;
+}
+.edition-card button,
+.edition-card select,
+.edition-card input,
+.edition-card textarea {
+  font: inherit;
+}
+.edition-card button {
+  padding: 0.55rem 0.85rem;
+  min-height: 2.75rem;
+  border: 1px solid #8da8ac;
+  border-radius: 0.45rem;
+  color: #164851;
+  background: white;
+  text-align: start;
+}
+.edition-card button:hover:enabled {
+  background: #edf5f5;
+}
+.edition-card button.review-primary {
+  background: #14535a;
+  color: white;
+  border-color: #14535a;
+}
+.edition-card button.review-primary:hover {
+  background: #103f44;
+}
+.edition-card label {
+  display: grid;
+  gap: 0.3rem;
+  margin-block: 0.45rem;
+  font-weight: 600;
+}
+.edition-card input:not([type="checkbox"]),
+.edition-card textarea,
+.edition-card select {
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  min-height: 2.75rem;
+  color: #18313a;
+  background: white;
+  border: 1px solid #91a9ad;
+  border-radius: 0.4rem;
+  font-weight: 400;
+}
+.edition-card textarea {
+  resize: vertical;
+}
+.edition-card small {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.edition-card summary {
+  padding-block: 0.6rem;
+  line-height: 1.55;
+  font-weight: 600;
+}
+.edition-card pre {
+  padding: 0.85rem;
+  background: #f1f5f6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}
+.review-start {
+  max-width: 44rem;
+}
+.review-pair,
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.review-pair > label {
+  flex: 1 1 9rem;
+}
+.review-check {
+  display: flex !important;
+  align-items: center;
+  gap: 0.6rem !important;
+  padding: 0.4rem 0;
+}
+.review-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.review-summary,
+.edition-source {
+  margin: 1rem 0;
+  background: #edf5f5;
+  border-inline-start: 0.25rem solid #27727a;
+  padding: 1rem;
+}
+.review-summary p,
+.edition-source p {
+  margin: 0.3rem 0;
+}
+.review-summary strong {
+  display: inline-block;
+  margin-block-start: 0.35rem;
+}
+.review-device {
+  min-inline-size: 0;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #becfd2;
+  border-radius: 0.5rem;
+}
+.review-device legend {
+  padding-inline: 0.35rem;
+  font-weight: 700;
+}
+.review-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #d8e4e5;
+}
+.review-row > label {
+  margin: 0;
+}
+.review-table-heading,
+.edition-context {
+  color: #405b61;
+  font-size: 0.9rem;
+}
+.review-actions {
+  margin-block: 0.8rem;
+}
+.review-mobile-label {
+  display: none;
+}
+.edition-results {
+  padding: 0;
+  margin: 0.55rem 0;
+  list-style: none;
+}
+.edition-results li + li {
+  margin-top: 0.3rem;
+}
+.edition-results button {
+  width: 100%;
+  border-color: #d7e2e3;
+}
+.edition-results button span {
+  font-weight: 700;
+}
+.edition-results button[aria-pressed="true"] {
+  border-color: #17646b;
+  box-shadow: inset 0.2rem 0 #17646b;
+  background: #f1f8f7;
+}
+.edition-card [role="alert"] {
+  color: #842d26;
+}
+.capture-tools {
+  margin-block: 1rem;
+}
+@media (max-width: 550px) {
+  .review-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 0.65rem;
+  }
+  .review-row > div {
+    grid-column: 1 / -1;
+  }
+  .review-table-heading {
+    display: none;
+  }
+  .review-mobile-label {
+    display: inline;
+    font-size: 0.875rem;
+  }
+  .review-device {
+    padding: 0.5rem;
+  }
+}

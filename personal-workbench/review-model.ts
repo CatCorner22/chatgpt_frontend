@@ -1,0 +1,208 @@
+export const viewports = ["phone", "desktop"] as const;
+export const phases = ["baseline", "revision"] as const;
+export const checks = {
+  keyboard: ["Keyboard completion", "Complete the task using only the keyboard."],
+  names: [
+    "Accessible control names",
+    "Check that each control’s accessible name includes its visible label.",
+  ],
+  overflow: [
+    "Horizontal overflow",
+    "Check whether the whole page fits the viewport without sideways scrolling.",
+  ],
+  errors: ["Runtime errors", "Check for uncaught JavaScript errors when opening the page."],
+  recovery: ["Error recovery", "Trigger an input error, correct it, and complete the task."],
+} as const;
+export type Viewport = (typeof viewports)[number];
+export type Phase = (typeof phases)[number];
+export type Check = keyof typeof checks;
+export type Observation = "untested" | "pass" | "fail";
+type Measurements = { scrollWidth: number; viewportWidth: number; pageErrorCount: number };
+type Snapshot = {
+  results: Record<Check, Observation>;
+  notes: string;
+  measured: Measurements | null;
+};
+export const checkIds = Object.keys(checks) as Check[];
+export type Review = {
+  task: string;
+  widths: Record<Viewport, number>;
+  includeRecovery: boolean;
+  observations: Record<Viewport, Record<Phase, Snapshot>>;
+};
+
+export function newReview(
+  task: string,
+  phone: number,
+  desktop: number,
+  includeRecovery: boolean,
+): Review {
+  const snapshot = (): Snapshot => ({
+    results: {
+      keyboard: "untested",
+      names: "untested",
+      overflow: "untested",
+      errors: "untested",
+      recovery: "untested",
+    },
+    notes: "",
+    measured: null,
+  });
+  return {
+    task: task.trim(),
+    widths: { phone, desktop },
+    includeRecovery,
+    observations: {
+      phone: { baseline: snapshot(), revision: snapshot() },
+      desktop: { baseline: snapshot(), revision: snapshot() },
+    },
+  };
+}
+
+export function includedChecks(review: Review) {
+  return checkIds.filter((id) => id !== "recovery" || review.includeRecovery);
+}
+
+export function assess(review: Review) {
+  let regressed = 0,
+    improved = 0,
+    incomplete = 0,
+    failing = 0;
+  for (const viewport of viewports) {
+    const { baseline, revision } = review.observations[viewport];
+    for (const id of includedChecks(review)) {
+      const before = baseline.results[id],
+        after = revision.results[id];
+      if (before === "untested" || after === "untested") incomplete++;
+      if (after === "fail") failing++;
+      if (before === "pass" && after === "fail") regressed++;
+      if (before === "fail" && after === "pass") improved++;
+    }
+  }
+  let verdict = "Checks passed";
+  if (regressed) verdict = "Regression found";
+  else if (failing) verdict = "Issue remains";
+  else if (incomplete) verdict = "Review incomplete";
+  else if (improved) verdict = "Improvement verified";
+  return {
+    verdict,
+    regressed,
+    improved,
+    incomplete,
+    failing,
+    pairs: includedChecks(review).length * viewports.length,
+  };
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function count(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+export function validWidth(value: unknown): value is number {
+  return count(value) && value >= 240 && value <= 3840;
+}
+function validMeasurement(value: unknown, width: number): value is Measurements {
+  return (
+    object(value) &&
+    count(value["viewportWidth"]) &&
+    value["viewportWidth"] > 0 &&
+    value["viewportWidth"] <= width &&
+    count(value["scrollWidth"]) &&
+    value["scrollWidth"] >= value["viewportWidth"] &&
+    count(value["pageErrorCount"])
+  );
+}
+export function isReview(value: unknown): value is Review {
+  if (
+    !object(value) ||
+    typeof value["task"] !== "string" ||
+    !value["task"].trim() ||
+    value["task"].length > 240 ||
+    typeof value["includeRecovery"] !== "boolean" ||
+    !object(value["widths"]) ||
+    !object(value["observations"])
+  )
+    return false;
+  const { widths, observations } = value;
+  if (
+    !validWidth(widths["phone"]) ||
+    !validWidth(widths["desktop"]) ||
+    widths["phone"] >= widths["desktop"]
+  )
+    return false;
+  return viewports.every((v) => {
+    const pair = observations[v];
+    if (!object(pair)) return false;
+    return phases.every((phase) => {
+      const snap = pair[phase];
+      if (
+        !object(snap) ||
+        !object(snap["results"]) ||
+        typeof snap["notes"] !== "string" ||
+        snap["notes"].length > 2000
+      )
+        return false;
+      const results = snap["results"];
+      return (
+        (snap["measured"] === null || validMeasurement(snap["measured"], widths[v] as number)) &&
+        checkIds.every(
+          (id) =>
+            ["untested", "pass", "fail"].includes(String(results[id])) &&
+            typeof results[id] === "string",
+        )
+      );
+    });
+  });
+}
+export function readCapture(input: unknown, review: Review): Record<Viewport, Measurements> {
+  if (
+    !object(input) ||
+    input["format"] !== "focus-preview-v1" ||
+    !object(input["widths"]) ||
+    !object(input["measurements"])
+  )
+    throw new Error("Choose a JSON file produced by the Focus preview capture.");
+  const { widths, measurements } = input;
+  const parsed = {} as Record<Viewport, Measurements>;
+  for (const viewport of viewports) {
+    const width = review.widths[viewport],
+      sample = measurements[viewport];
+    if (widths[viewport] !== width || !validMeasurement(sample, width))
+      throw new Error(
+        "The capture must contain both review widths and valid measurements. Repeat it at the widths shown here.",
+      );
+    parsed[viewport] = {
+      viewportWidth: sample.viewportWidth,
+      scrollWidth: sample.scrollWidth,
+      pageErrorCount: sample.pageErrorCount,
+    };
+  }
+  return parsed;
+}
+
+export function applyCapture(
+  review: Review,
+  phase: Phase,
+  samples: Record<Viewport, Measurements>,
+): Review {
+  const observations = { ...review.observations };
+  for (const v of viewports) {
+    const previous = observations[v][phase],
+      measured = samples[v];
+    observations[v] = {
+      ...observations[v],
+      [phase]: {
+        ...previous,
+        measured,
+        results: {
+          ...previous.results,
+          overflow: measured.scrollWidth > measured.viewportWidth ? "fail" : "pass",
+          errors: measured.pageErrorCount > 0 ? "fail" : "pass",
+        },
+      },
+    };
+  }
+  return { ...review, observations };
+}

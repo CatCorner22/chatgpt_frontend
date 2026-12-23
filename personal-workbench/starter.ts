@@ -4,10 +4,14 @@ import { directory } from "./directory.ts";
 import { directoryStyle } from "./directory-style.ts";
 import { compositionStyle } from "./composition.ts";
 import { isPhotoSource } from "./photo.ts";
+import { board } from "./board.ts";
+import { boardStyle } from "./board-style.ts";
+import { htmlEnvelope } from "./html-envelope.ts";
 
-export type Kind = "app" | "website" | "directory";
+export type Kind = "app" | "website" | "directory" | "board";
 export const primaryAction = {
   app: "Add",
+  board: "Add task",
   website: "See details",
   directory: "Search entries",
 } as const;
@@ -33,6 +37,17 @@ export const colors = {
   Woodland: ["#235538", "#e9f4e9"],
 } as const;
 export const examples: Record<Kind, Starter> = {
+  board: {
+    title: "Garden club",
+    summary: "Get ready for the Saturday plant swap.",
+    entries: [
+      "Label the seedlings | To do",
+      "Print the garden maps | To do",
+      "Collect spare pots | Doing",
+      "Reserve the greenhouse | Done",
+    ].join("\n"),
+    color: "Woodland",
+  },
   directory: {
     title: "Open studio weekend",
     summary: "Find a workshop, see a demonstration, or step inside a working studio.",
@@ -177,7 +192,7 @@ export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment
       ? `<img class="cover-photo" alt="${escapeText(draft.photo.alt).replaceAll('"', "&quot;")}" src="${draft.photo.src}">\n`
       : "";
   const [accent, tint] = colors[draft.color];
-  const lines = draft.entries.split("\n").filter((line) => line.trim());
+  const lines = draft.entries.split(/\r\n?|\n/).filter((line) => line.trim());
   const app = kind !== "website";
   const design = designOf(draft);
   const theme = design === "Studio" ? studioDesign : design === "Print" ? printDesign : null;
@@ -218,12 +233,12 @@ progress{width:100%;display:block;margin:.75rem 0}
 form{margin:1.5rem 0 .75rem}
 .row{display:flex;gap:.6rem;margin-top:.4rem;flex-wrap:wrap}
 input[type=text]{min-width:0;flex:1 1 8rem;border:1px solid #70898b;border-radius:.5rem;font:inherit;min-height:44px;padding:.5rem}
-${landscape(app)}${theme ? theme(app, accent, tint) : ""}${kind === "directory" ? directoryStyle(design, accent, tint) : ""}${compositionStyle(kind, draft, adjustment)}
+${landscape(app)}${theme ? theme(app, accent, tint) : ""}${kind === "directory" ? directoryStyle(design, accent, tint) : ""}${compositionStyle(kind, draft, adjustment)}${kind === "board" ? boardStyle(design, accent, tint) : ""}
 </style>
 </head>
 <body><main id="top" tabindex="-1">
 <h1>${title}</h1>
 <p>${escapeText(draft.summary)}</p>
-${photo}${kind === "directory" ? directory(lines) : app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
-</main></body></html>`;
+${photo}${kind === "board" ? board(lines) : kind === "directory" ? directory(lines) : app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
+</main>${htmlEnvelope(kind, draft, adjustment)}</body></html>`;
 }

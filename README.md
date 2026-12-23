@@ -6,7 +6,7 @@
 
 # Focus
 
-[Focus Personal Workbench](personal-workbench/README.md) builds a personal, offline tool. Create a checklist, a searchable directory, or a website. Add a local cover photo, explore six layout and heading combinations, save the editable project, and download the chosen HTML file. You can also try a reversible React/Vite change, consult the tenth-edition guide, and compare a local preview before and after a revision.
+[Focus Personal Workbench](personal-workbench/README.md) builds a personal, offline tool. Create a checklist, task board, searchable directory, or website. Compare up to 18 layouts on eight screen sizes. Reopen an unchanged HTML download from the same version to continue editing. You can also try a reversible React/Vite change, consult the tenth-edition guide, and compare a local preview before and after a revision.
 
 A design studio for finding a visual direction, making it your own, and checking the result. This version builds on the supplied Focus project and includes an independent North Star kit.
 

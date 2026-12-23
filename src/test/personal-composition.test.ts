@@ -3,7 +3,11 @@ import { compositionStyle } from "../../personal-workbench/composition";
 import { buildStarter, designs, examples, type Starter } from "../../personal-workbench/starter";
 
 const kinds = ["app", "directory", "website"] as const;
-const unstylized = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/, "");
+// Style choices also appear in the inert, editable project record.
+const unstylized = (html: string) =>
+  html
+    .replace(/<style>[\s\S]*?<\/style>/, "")
+    .replace(/<!--focus-project-v1:[A-Za-z0-9+/=]+-->/, "");
 
 it.each(kinds)("keeps classic and explicit defaults identical for %s", (kind) => {
   for (const design of designs) {

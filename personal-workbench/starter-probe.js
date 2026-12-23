@@ -47,6 +47,81 @@
     );
   }
 
+  function checkBoard(board, add) {
+    const input = board.querySelector("#task");
+    const undo = board.querySelector("#undo-task");
+    const progress = board.querySelector("progress");
+    const counter = board.querySelector("#board-count");
+    const rows = () => [...board.querySelectorAll("li[data-task]")];
+    const cards = rows();
+    const initial = new Map(cards.map((r) => [r.dataset.task, r.parentElement.id]));
+    const done = cards.filter((r) => r.parentElement.id === "done").length;
+    const total = cards.length + 1;
+    if (
+      !cards.length ||
+      initial.size !== cards.length ||
+      !input.checkVisibility() ||
+      !add.checkVisibility() ||
+      add.disabled ||
+      input.disabled
+    )
+      return false;
+
+    function submit(text) {
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      add.click();
+    }
+    submit("   ");
+    if (!input.validity.customError || rows().length !== cards.length) return false;
+    const title = "Check the preview task";
+    submit(title);
+    const id = board.querySelector("#todo").lastElementChild?.dataset.task;
+    if (!id || initial.has(id) || input.value !== "") return false;
+
+    // Check the same card after every move. Existing cards must keep their
+    // status, even if their titles are identical to the task we just added.
+    function matches(lane, status) {
+      result.overflow = Math.max(
+        result.overflow,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      const all = rows();
+      const row = all.find((card) => card.dataset.task === id);
+      const control = row?.querySelector(".task-status");
+      const count = done + Number(lane === "done");
+      return (
+        all.length === total &&
+        new Set(all.map((card) => card.dataset.task)).size === total &&
+        all.every(
+          (card) => card === row || initial.get(card.dataset.task) === card.parentElement.id,
+        ) &&
+        row?.parentElement.id === lane &&
+        row.querySelector(".task-title").textContent === title &&
+        control.value === status &&
+        control.checkVisibility() &&
+        !control.disabled &&
+        progress.max === total &&
+        progress.value === count &&
+        counter.textContent.trim() === count + " of " + total + " done"
+      );
+    }
+    function move(status) {
+      const control = rows()
+        .find((card) => card.dataset.task === id)
+        .querySelector(".task-status");
+      control.value = status;
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    if (!matches("todo", "To do")) return false;
+    move("Doing");
+    if (!matches("doing", "Doing")) return false;
+    move("Done");
+    if (!matches("done", "Done") || !undo.checkVisibility() || undo.disabled) return false;
+    undo.click();
+    return matches("doing", "Doing");
+  }
+
   function inView(element) {
     const rect = element.getBoundingClientRect();
     return (
@@ -152,13 +227,21 @@
       const title = document.querySelector("h1");
       const form = document.querySelector("form");
       const search = document.querySelector("#find");
+      const board = document.querySelector("#board");
       const action =
+        board?.querySelector("#add-task") ??
         search ??
         (form ? form.querySelector("button") : document.querySelector('a[href="#details"]'));
       result.overflow = Math.max(0, root.scrollWidth - root.clientWidth);
       result.actionBottom = Math.ceil(action.getBoundingClientRect().bottom);
       const entry = document.querySelector(
-        search ? "#results li" : form ? "li label" : "#details h2 + *",
+        board
+          ? "#board li[data-task]"
+          : search
+            ? "#results li"
+            : form
+              ? "li label"
+              : "#details h2 + *",
       );
       result.entryTop = Math.ceil(entry.getBoundingClientRect().top);
       result.titleHeight = Math.ceil(title.getBoundingClientRect().height);
@@ -168,11 +251,13 @@
         setTimeout(measure, 25);
         return;
       }
-      result.taskPassed = search
-        ? checkDirectory(search)
-        : form
-          ? checkChecklist(form, action)
-          : checkWebsite(action, title);
+      result.taskPassed = board
+        ? checkBoard(board, action)
+        : search
+          ? checkDirectory(search)
+          : form
+            ? checkChecklist(form, action)
+            : checkWebsite(action, title);
     } catch {
       result.taskPassed = false;
     }

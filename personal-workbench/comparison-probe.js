@@ -4,7 +4,35 @@
   const signal = (step) => parent.postMessage({ session, step }, "*");
   const form = document.querySelector("form");
   const search = document.querySelector("#find");
-  if (search) {
+  const board = document.querySelector("#board");
+  if (board) {
+    // A title may appear more than once. Only a card added in this copy
+    // counts, even after moving a different task or restoring a board.
+    const created = new Set();
+    const todo = board.querySelector("#todo");
+    let previous = new Set();
+    form.addEventListener(
+      "submit",
+      () => {
+        previous = new Set([...todo.children].map((row) => row.dataset.task));
+      },
+      true,
+    );
+    board.addEventListener("submit", (event) => {
+      if (event.target !== form || !event.isTrusted || form.querySelector("#task").value) return;
+      const id = todo.lastElementChild?.dataset.task;
+      if (!id || previous.has(id) || todo.children.length !== previous.size + 1) return;
+      created.add(id);
+      signal(1);
+    });
+    board.addEventListener("change", (event) => {
+      const status = event.target;
+      if (!event.isTrusted || !status.matches("select.task-status") || status.value !== "Done")
+        return;
+      const row = status.closest("#done > li[data-task]");
+      if (row && created.has(row.dataset.task)) signal(2);
+    });
+  } else if (search) {
     const empty = document.querySelector("#empty");
     const rows = [...document.querySelectorAll("#results li")];
     let tried = false;

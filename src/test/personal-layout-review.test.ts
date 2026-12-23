@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { layoutPlans } from "../../personal-workbench/layout-review";
 import { examples, type Starter } from "../../personal-workbench/starter";
 import { sizes } from "../../personal-workbench/starter-check";
 import {
@@ -9,6 +10,18 @@ import {
   type LayoutTrial,
 } from "../../personal-workbench/layout-review";
 import { record, move, historyLimit } from "../../personal-workbench/plans";
+it("compares each board layout exactly once and starts with the original selection", () => {
+  const plan = { ...examples.board, design: "Studio", layout: "Split", typeface: "Serif" } as const;
+  const choices = layoutPlans(plan, true);
+  expect(choices[0]?.draft).toEqual(plan);
+  expect(layoutPlans(plan, false)).toEqual(choices.slice(0, 6));
+  expect(choices).toHaveLength(18);
+  expect(
+    new Set(choices.map(({ draft }) => [draft.layout, draft.design, draft.typeface].join("/")))
+      .size,
+  ).toBe(18);
+  expect(choices.every(({ draft }) => draft.entries === plan.entries)).toBe(true);
+});
 
 const draft = examples.website;
 function list(): LayoutTrial[] {

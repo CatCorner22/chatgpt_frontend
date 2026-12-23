@@ -101,6 +101,7 @@ export function StarterEditor({
 }) {
   const app = kind === "app";
   const directory = kind === "directory";
+  const board = kind === "board";
   const [error, setError] = useState("");
   function update(patch: Partial<Starter>, typing?: string) {
     const next = { ...draft, ...patch };
@@ -111,7 +112,13 @@ export function StarterEditor({
     <div className="design-desk">
       <section className="starter-plan edition-card">
         <h2>
-          {directory ? "Plan your directory" : app ? "Plan your checklist" : "Plan your website"}
+          {board
+            ? "Plan your board"
+            : directory
+              ? "Plan your directory"
+              : app
+                ? "Plan your checklist"
+                : "Plan your website"}
         </h2>
         <PlanTools kind={kind} draft={draft} history={history} />
         <p className="save-hint" role={storageIssue ? "alert" : undefined}>
@@ -130,7 +137,13 @@ export function StarterEditor({
           }}
         >
           <label>
-            {directory ? "Directory name" : app ? "App name" : "Website name"}
+            {board
+              ? "Board name"
+              : directory
+                ? "Directory name"
+                : app
+                  ? "App name"
+                  : "Website name"}
             <input
               required
               maxLength={100}
@@ -149,13 +162,21 @@ export function StarterEditor({
             />
           </label>
           <label>
-            {directory ? "Directory entries" : app ? "Checklist items" : "Page details"}
-            <small>
-              {directory
-                ? "Enter one entry per line. Use Name | Category | Details or just a name."
+            {board
+              ? "Board tasks"
+              : directory
+                ? "Directory entries"
                 : app
-                  ? "Enter one item per line."
-                  : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
+                  ? "Checklist items"
+                  : "Page details"}
+            <small>
+              {board
+                ? "Enter one task per line. Add | Doing or | Done to set its status. Other tasks start in To do."
+                : directory
+                  ? "Enter one entry per line. Use Name | Category | Details or just a name."
+                  : app
+                    ? "Enter one item per line."
+                    : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
             </small>
             <textarea
               rows={6}
@@ -264,11 +285,13 @@ function CheckResults({
         <details>
           <summary>What Focus tested</summary>
           <p>
-            {kind === "directory"
-              ? "Search the list, filter a category, change the order, and clear an empty search."
-              : kind === "app"
-                ? "Reject a blank item, add a new one, check it off, and verify progress."
-                : "Follow See details, open and close a section if present, and return to the top."}{" "}
+            {kind === "board"
+              ? "Add a task, move it to Doing and Done, undo the last move, and verify progress."
+              : kind === "directory"
+                ? "Search the list, filter a category, change the order, and clear an empty search."
+                : kind === "app"
+                  ? "Reject a blank item, add a new one, check it off, and verify progress."
+                  : "Follow See details, open and close a section if present, and return to the top."}{" "}
             These tests run on separate copies in this browser.
           </p>
           <p>
@@ -440,11 +463,13 @@ export function StarterPreview({
           </p>
         )}
         <p>
-          {kind === "directory"
-            ? "Search by name, narrow the list by category, and try changing the order. Your download opens with every entry."
-            : kind === "app"
-              ? "Add an item, then check it off. Your download starts with the list from your plan."
-              : "Follow the link to Details and try the sections. The download contains this page."}
+          {kind === "board"
+            ? "Try moving a task. The HTML starts with the tasks in your plan. Open the download to save and restore board progress."
+            : kind === "directory"
+              ? "Search by name, narrow the list by category, and try changing the order. Your download opens with every entry."
+              : kind === "app"
+                ? "Add an item, then check it off. Your download starts with the list from your plan."
+                : "Follow the link to Details and try the sections. The download contains this page."}
         </p>
         <CheckResults
           report={report}
@@ -494,7 +519,13 @@ export function StarterPreview({
         {html && (
           <div className="preview-window">
             <iframe
-              title={kind === "directory" ? "Directory preview" : choices[kind].label + " preview"}
+              title={
+                kind === "board"
+                  ? "Task board preview"
+                  : kind === "directory"
+                    ? "Directory preview"
+                    : choices[kind].label + " preview"
+              }
               sandbox="allow-scripts allow-forms"
               srcDoc={html}
               className={view}

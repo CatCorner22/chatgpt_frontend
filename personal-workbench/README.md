@@ -6,7 +6,9 @@ From the repository root, use Node.js 24 and run `npm ci` followed by `npm run b
 
 The Garden Path shows your current step. Select a step to go back or choose **Project** to switch paths. The tab remembers your place and new-project drafts through refresh when session storage is available. Reopen source files and confirm the edit plan again after a refresh.
 
-- **New app** offers a checklist or a searchable directory. They keep separate drafts in this tab. Each download starts with your planned list on every load.
+- **New app** offers a checklist, task board, or searchable directory. Each keeps its own draft in this tab.
+  - For **Task board**, type one task per line. A task can end with `| Doing` or `| Done`. Other tasks start in To do. Use the status selector to move a card. Edit lets you rename or delete it. Undo restores the last change.
+  - Open the downloaded board in its own tab to use **Download board data**. Save before closing or reloading. **Restore board data** reads this separate JSON backup, asks before replacing the tasks, and lets you undo the replacement. This backup holds your running board. The original HTML keeps the starting tasks.
   - For a checklist, enter one item per line. Try adding and checking off an item in the preview.
   - For a directory, enter one name per line or use `Name | Category | Details`. Open **Paste spreadsheet rows** to preview two or three columns from a spreadsheet or CSV. An optional header uses Name, Category, and Details. Quote commas in CSV values. Each entry needs to fit on one line. Append or replace up to 4,000 characters, then undo the last import before editing the entries or leaving the plan.
   - The directory searches all three fields. Try a category, sort the results, then type a search with no matches. **Clear filters** restores the full list in its original order and returns to the search field. Focus checks those actions at eight sizes. Comparison copies let you try recovering from an empty search.
@@ -17,6 +19,8 @@ For new projects, try **Full width**, **Phone**, or **Landscape** before choosin
 
 ## Save and reopen a project
 
+You can also choose an unchanged HTML file downloaded from this version under **Open saved project**. Focus reads an embedded project record as data, regenerates the page, and compares the entire file before opening it in Plan. It never runs imported markup. Keep your editable JSON for later versions, unfinished drafts, or pages edited outside Focus. A repaired page reopens as its editable draft and runs new preview checks.
+
 Use **Save project** in Plan or Preview for a local `.focus.json` file. It saves the editable content, design, layout, and optional cover photo, including unfinished work. Return to **Project** and select **Open saved project**. Verify the project name and starter before replacing your draft. You can save the current draft first, cancel, or undo the replacement immediately in Plan. The editor keeps the latest 24 changes separately for each starter until you reload or close the tab. Successive keystrokes in a field count as one edit when less than 950 milliseconds apart.
 
 Project files contain your text and embedded photo. Keep them private. The file excludes the browser checks, temporary interactions, chosen repair, revision notes, and uploaded source files. Preview runs new checks when you reopen it. To keep the exact working page, also choose **Download HTML** after selecting your preferred version.
@@ -25,7 +29,8 @@ Project files contain your text and embedded photo. Keep them private. The file 
 
 - In Plan, choose a design, color palette, and heading style. **Flow** keeps the introduction above the main content. **Split** puts the introduction alongside it on wider screens. The scaled live preview shows your draft at 1,100 or 390 CSS pixels. Open Preview to interact with it.
 - Add a JPEG, WebP, or PNG up to 10 MiB, 40 megapixels, and 16,384 pixels per side. Your browser re-encodes it locally as a JPEG with a maximum dimension of 1,600 pixels. Transparent pixels become white. The original file stays unchanged. Choose the top, center, or bottom crop, or select **Entire photo**. Describe meaningful photos and leave decorative ones blank.
-- In Preview, choose **Explore layouts** to check two layouts and three heading styles at eight sizes each. Select a row to see it before applying. Focus can suggest an option that fits more screens, preserves existing fits, and keeps the start of the list in reach. The current layout keeps your selected version. Alternatives include any verified repair. Applying an alternative reruns checks on that draft. Canceling keeps the current version intact.
+- In Preview, choose **Explore layouts**. Check six combinations for the current design, or choose **Check all 18 layouts** to include Classic, Studio, and Print. A suggestion must fit more screens, preserve every previous fit, and keep the first entry within reach.
+- Select **Tested screen** to see the exact dimensions of any of the eight checks. Switch between **Show original layout** and **Show selection** to compare where the main action lands. **Save layout results** downloads the measurements without project text or the photo. Alternatives include verified repairs. Applying a choice reruns checks. Canceling preserves the current version.
 
 ## Compare designs
 

@@ -4,7 +4,7 @@ import { projectDraft } from "./project-file";
 export const choices = {
   app: {
     label: "New app",
-    text: "Build a checklist or a searchable directory.",
+    text: "Build a checklist, task board, or searchable directory.",
     icon: AppWindow,
   },
   website: {
@@ -27,7 +27,8 @@ const appKey = "focus.personal.app-kind.v1";
 export type AppKind = Exclude<Kind, "website">;
 export function loadAppKind(): AppKind {
   try {
-    return sessionStorage.getItem(appKey) === "directory" ? "directory" : "app";
+    const saved = sessionStorage.getItem(appKey);
+    return saved === "directory" || saved === "board" ? saved : "app";
   } catch {
     return "app";
   }

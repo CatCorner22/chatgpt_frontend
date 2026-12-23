@@ -1,4 +1,4 @@
-import { type Starter } from "./starter";
+import { designs, designOf, type Starter } from "./starter";
 import { fits, sizes, type Report, type Reading } from "./starter-check";
 
 type Variant = Required<Pick<Starter, "layout" | "typeface">>;
@@ -21,6 +21,13 @@ export function labelFor(v: Variant) {
     (v.typeface === "Original" ? "Design default" : v.typeface === "Sans" ? "Sans serif" : "Serif")
   );
 }
+export function layoutPlans(draft: Starter, allDesigns: boolean) {
+  const current = designOf(draft);
+  const themes = allDesigns ? [current, ...designs.filter((d) => d !== current)] : [current];
+  return themes.flatMap((design) =>
+    combinations(draft).map((settings) => ({ settings, draft: { ...draft, design, ...settings } })),
+  );
+}
 export type LayoutTrial = { draft: Starter; settings: Variant; report: Report; repaired: boolean };
 export function readings(t: LayoutTrial) {
   return t.repaired && t.report.repair ? t.report.repair.readings : t.report.original;
@@ -41,7 +48,7 @@ export function total(rows: Reading[]) {
 // start of the list to get a better total. Keep the existing choice on ties.
 export function improvedLayout(trials: LayoutTrial[]) {
   const original = trials[0];
-  if (!original || trials.length !== 6) return -1;
+  if (!original || (trials.length !== 6 && trials.length !== 18)) return -1;
   const baseline = readings(original);
   if (!complete(baseline)) return -1;
   let winner = -1,

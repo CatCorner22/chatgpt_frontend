@@ -41,10 +41,12 @@ export function LiveDraft({
   draft,
   kind,
   htmlOverride,
+  viewport,
 }: {
   draft: Starter;
   kind: Kind;
   htmlOverride?: string | undefined;
+  viewport?: { width: number; height: number };
 }) {
   const [phone, setPhone] = useState(false);
   const [copy, setCopy] = useState(draft);
@@ -64,34 +66,36 @@ export function LiveDraft({
     () => htmlOverride ?? (validStarter(copy) ? buildStarter(kind, copy) : ""),
     [kind, copy, htmlOverride],
   );
-  const frameWidth = phone ? 390 : 1100;
+  const frameWidth = viewport?.width ?? (phone ? 390 : 1100);
   const zoom = Math.min(1, width / frameWidth);
-  const height = phone ? 800 : 900;
+  const height = viewport?.height ?? (phone ? 800 : 900);
   return (
     <aside aria-label="Live design" className="live-draft">
-      <div className="desk-top">
-        <strong>Live preview</strong>
-        <div role="group" aria-label="Live preview size">
-          <button
-            aria-pressed={!phone}
-            onClick={() => setPhone(false)}
-            type="button"
-            aria-label="Desktop view"
-            title="Desktop view"
-          >
-            <Monitor size={19} aria-hidden />
-          </button>
-          <button
-            aria-pressed={phone}
-            onClick={() => setPhone(true)}
-            type="button"
-            aria-label="Mobile view"
-            title="Mobile view"
-          >
-            <Smartphone size={18} aria-hidden />
-          </button>
+      {!viewport && (
+        <div className="desk-top">
+          <strong>Live preview</strong>
+          <div role="group" aria-label="Live preview size">
+            <button
+              aria-pressed={!phone}
+              onClick={() => setPhone(false)}
+              type="button"
+              aria-label="Desktop view"
+              title="Desktop view"
+            >
+              <Monitor size={19} aria-hidden />
+            </button>
+            <button
+              aria-pressed={phone}
+              onClick={() => setPhone(true)}
+              type="button"
+              aria-label="Mobile view"
+              title="Mobile view"
+            >
+              <Smartphone size={18} aria-hidden />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <div className="draft-ground">
         <div ref={holder} className="draft-holder">
           {html && zoom > 0 ? (
@@ -115,10 +119,12 @@ export function LiveDraft({
           )}
         </div>
       </div>
-      <p>
-        {phone ? "390 px" : "1,100 px"} · Scaled to fit. Use Preview to try the controls and run
-        checks.
-      </p>
+      {!viewport && (
+        <p>
+          {phone ? "390 px" : "1,100 px"} · Scaled to fit. Use Preview to try the controls and run
+          checks.
+        </p>
+      )}
     </aside>
   );
 }

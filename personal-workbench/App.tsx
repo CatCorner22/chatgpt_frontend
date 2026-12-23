@@ -302,6 +302,13 @@ export function Workbench() {
               </button>
               <button
                 type="button"
+                aria-pressed={appKind === "board"}
+                onClick={() => chooseApp("board")}
+              >
+                Task board
+              </button>
+              <button
+                type="button"
                 aria-pressed={appKind === "directory"}
                 onClick={() => chooseApp("directory")}
               >

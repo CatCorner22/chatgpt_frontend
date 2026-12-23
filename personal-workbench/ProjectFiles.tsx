@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, FolderOpen, FileJson } from "lucide-react";
 import { downloadBlob } from "@/lib/download-blob";
-import { readProject, serializeProject } from "./project-file";
+import { serializeProject } from "./project-file";
+import { readSavedProject } from "./portable-html";
 import { type Kind, type Starter, designOf } from "./starter";
 
 const labels: Record<Kind, string> = {
   app: "Checklist",
   website: "Website",
   directory: "Directory",
+  board: "Task board",
 };
 export function SaveProject({
   kind,
@@ -46,7 +48,7 @@ export function SaveProject({
   );
 }
 
-type Saved = Awaited<ReturnType<typeof readProject>>;
+type Saved = Awaited<ReturnType<typeof readSavedProject>>;
 export function OpenProject({
   drafts,
   open,
@@ -73,7 +75,7 @@ export function OpenProject({
     setPicked(undefined);
     setError("");
     try {
-      const next = await readProject(file);
+      const next = await readSavedProject(file);
       if (id === reader.current) setPicked(next);
     } catch (e) {
       if (id === reader.current)
@@ -88,7 +90,7 @@ export function OpenProject({
         <input
           hidden
           type="file"
-          accept=".json,application/json"
+          accept=".json,application/json,.html,.htm,text/html"
           aria-label="Project file"
           ref={control}
           onChange={(e) => {
@@ -105,7 +107,9 @@ export function OpenProject({
           <FolderOpen size={18} aria-hidden />
           Open saved project
         </button>
-        <span>Continue from a Focus project file on this device.</span>
+        <span>
+          Open a .focus.json file or an unchanged HTML download from this version of Focus.
+        </span>
       </div>
       <div role="status">
         {loading
@@ -126,6 +130,13 @@ export function OpenProject({
             {picked.draft.layout ?? "Flow"}
             {picked.draft.photo ? " · Includes a photo" : ""}
           </p>
+          {picked.fromHTML && (
+            <p>
+              This restores the plan saved in the page. Changes made while using the page stay
+              separate.
+              {picked.repaired && " Preview will check the layout again before offering a repair."}
+            </p>
+          )}
           <p>
             Opening replaces your {labels[picked.kind].toLowerCase()} draft “
             {drafts[picked.kind].current.title || "Untitled"}”. Save a copy first or use Undo in

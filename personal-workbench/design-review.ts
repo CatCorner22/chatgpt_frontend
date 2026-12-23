@@ -19,6 +19,7 @@ export function blankPreferences(): Preferences {
 }
 
 export const actions = {
+  board: ["Add a task", "Move the new task to Done", "New task completed"],
   directory: ["Try a search with no matches", "Use Clear filters", "All entries restored"],
   app: ["Add an item", "Check the new item", "New item checked"],
   website: ["Go to Details", "Use Back to top", "Returned from Details"],
@@ -77,7 +78,12 @@ export function compareScreens(kind: Kind, a: Check, b: Check) {
 }
 
 export function comparisonText(kind: Kind, trials: [Trial, Trial], answers: Preferences) {
-  const label = kind === "directory" ? "Directory" : kind === "app" ? "Checklist" : "Website";
+  const label = {
+    board: "Task board",
+    directory: "Directory",
+    app: "Checklist",
+    website: "Website",
+  }[kind];
   const [a, b] = trials;
   const screens = compareScreens(kind, a.report, b.report);
   return [

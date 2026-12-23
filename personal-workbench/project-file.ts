@@ -74,7 +74,7 @@ export function projectDraft(raw: unknown): Starter {
 
 function project(kind: unknown, draft: unknown): Project {
   return {
-    kind: option(kind, "project type", ["app", "website", "directory"]),
+    kind: option(kind, "project type", ["app", "website", "directory", "board"]),
     draft: projectDraft(draft),
   };
 }

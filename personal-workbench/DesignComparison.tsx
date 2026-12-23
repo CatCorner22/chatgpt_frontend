@@ -121,11 +121,13 @@ function Pair({ kind, draft, current, alternative, close }: SharedProps & { alte
     <div className="design-pair" data-show={show} data-size={size}>
       <div className="compare-task">
         <p>
-          {kind === "directory"
-            ? "Search for something absent in each design, then use Clear filters to restore the list."
-            : kind === "app"
-              ? "Add an item in each design, then check off the new item."
-              : "In each design, follow See details and then use Back to top."}
+          {kind === "board"
+            ? "Add a task in each design, then change the new task’s status to Done."
+            : kind === "directory"
+              ? "Search for something absent in each design, then use Clear filters to restore the list."
+              : kind === "app"
+                ? "Add an item in each design, then check off the new item."
+                : "In each design, follow See details and then use Back to top."}
         </p>
         <div role="group" aria-label="Comparison size" className="trial-sizes">
           {(["auto", "phone", "landscape"] as const).map((mode, i) => (

@@ -39,6 +39,7 @@ const start = (kind: Kind): Entry => ({ current: loadStarter(kind), past: [], fu
 export function usePlans() {
   const [plans, setPlans] = useState(() => ({
     app: start("app"),
+    board: start("board"),
     directory: start("directory"),
     website: start("website"),
   }));

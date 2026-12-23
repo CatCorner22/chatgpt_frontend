@@ -10,6 +10,7 @@ import { checkDownloadedTask } from "./keyboard-smoke.mjs";
 import { checkDesigns } from "./design-smoke.mjs";
 import { checkDirectory } from "./directory-smoke.mjs";
 import { checkProjects } from "./project-smoke.mjs";
+import { checkBoard } from "./board-smoke.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const url = pathToFileURL(
@@ -335,6 +336,7 @@ try {
   await checkDesigns(browser, url);
   await checkDirectory(browser, url);
   await checkProjects(browser, root, url);
+  await checkBoard(browser, url, scratch);
   console.log("Starter tasks, repair, restoration, and download checks passed.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {

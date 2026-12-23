@@ -514,7 +514,7 @@ export function Workbench() {
         </div>
       </main>
       <footer className="wrap">
-        Focus Personal Workbench · Offline edition <a href="#licenses">Component notices</a>
+        Focus Personal Workbench · v11 · Offline edition <a href="#licenses">Component notices</a>
       </footer>
     </>
   );

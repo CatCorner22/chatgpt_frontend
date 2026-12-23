@@ -3,10 +3,10 @@
 // Set CHROMIUM_PATH to a local Chrome/Chromium executable when needed.
 import { chromium } from "playwright-core";
 import { readFile } from "node:fs/promises";
-import { checkKeyboardTask } from "./keyboard-task.mjs";
+import { checkKeyboardTask, validTask } from "./keyboard-task.mjs";
 
 const usage =
-  "Usage: node capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1 [--try-keyboard]";
+  "Usage: node capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1 [--try-keyboard [--try-recovery]]";
 const isLoopback = (url) =>
   ["http:", "https:"].includes(url.protocol) &&
   ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
@@ -22,24 +22,25 @@ function readWidth(raw, fallback) {
   return width;
 }
 
-async function loadTask(captureId) {
+async function loadTask(captureId, allowRecovery) {
   const file = JSON.parse(await readFile("focus-task.json", "utf8"));
   const task = file?.keyboardTask;
   if (
     !captureId ||
     file?.format !== "focus-keyboard-task-v1" ||
     file.captureId !== captureId ||
-    !["button", "checkbox", "link"].includes(task?.role) ||
-    typeof task.name !== "string" ||
-    !task.name.trim() ||
-    task.name.length > 100 ||
-    typeof task.outcome !== "string" ||
-    task.outcome.length > 160 ||
-    (task.role === "checkbox" ? task.outcome !== "" : !task.outcome.trim())
+    !validTask(task) ||
+    (task.role === "recovery") !== allowRecovery
   ) {
-    throw new Error("Use the keyboard task file downloaded for this review.");
+    throw new Error("Use the keyboard task file and flags from this review.");
   }
-  return { role: task.role, name: task.name, outcome: task.outcome };
+  const { role, name, outcome, field, sample, error } = task;
+  return {
+    role,
+    name,
+    outcome,
+    ...(allowRecovery && { field, sample, error }),
+  };
 }
 
 async function capture(browser, target, width, keyboardTask) {
@@ -52,6 +53,7 @@ async function capture(browser, target, width, keyboardTask) {
     const page = await context.newPage();
     page.setDefaultTimeout(3000);
     let blockedAction = false;
+    let recoveryStarted = false;
     if (keyboardTask) {
       context.on("page", (popup) => {
         blockedAction = true;
@@ -74,6 +76,7 @@ async function capture(browser, target, width, keyboardTask) {
       if (keyboardTask) {
         const url = new URL(route.request().url());
         if (
+          recoveryStarted ||
           !["GET", "HEAD"].includes(route.request().method()) ||
           (["http:", "https:"].includes(url.protocol) && url.origin !== target.origin)
         ) {
@@ -102,7 +105,10 @@ async function capture(browser, target, width, keyboardTask) {
         socket.close();
       }
     });
-    const response = await page.goto(target.href, { waitUntil: "load", timeout: 15000 });
+    const response = await page.goto(target.href, {
+      waitUntil: "load",
+      timeout: 15000,
+    });
     if (!response || !response.ok() || !isLoopback(new URL(page.url()))) {
       throw new Error("The local preview did not load successfully.");
     }
@@ -111,7 +117,10 @@ async function capture(browser, target, width, keyboardTask) {
         await document.fonts.ready;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const root = document.documentElement;
-        return { scrollWidth: root.scrollWidth, viewportWidth: root.clientWidth };
+        return {
+          scrollWidth: root.scrollWidth,
+          viewportWidth: root.clientWidth,
+        };
       };
       let timer;
       const timeout = new Promise((_, reject) => {
@@ -125,7 +134,8 @@ async function capture(browser, target, width, keyboardTask) {
     });
     let journey;
     if (keyboardTask) {
-      journey = await checkKeyboardTask(page, keyboardTask);
+      recoveryStarted = keyboardTask.role === "recovery";
+      journey = await checkKeyboardTask(page, keyboardTask, recoveryStarted);
       if (blockedAction || new URL(page.url()).origin !== target.origin) {
         journey = { status: "inconclusive", reason: "unsafe" };
       }
@@ -141,8 +151,14 @@ async function capture(browser, target, width, keyboardTask) {
 }
 
 async function main() {
-  const [input, phone, desktop, id, phase, attemptText, flag, ...extra] = process.argv.slice(2);
-  if (!input || extra.length || (flag !== undefined && flag !== "--try-keyboard"))
+  const [input, phone, desktop, id, phase, attemptText, flag, recoveryFlag, ...extra] =
+    process.argv.slice(2);
+  if (
+    !input ||
+    extra.length ||
+    (flag !== undefined && flag !== "--try-keyboard") ||
+    (recoveryFlag !== undefined && recoveryFlag !== "--try-recovery")
+  )
     throw new Error(usage);
   const captureId = id === "-" ? undefined : id;
   const attempt = Number(attemptText);
@@ -163,15 +179,23 @@ async function main() {
   ) {
     throw new Error("Supply an HTTP or HTTPS address on localhost, 127.0.0.1 or [::1].");
   }
-  const widths = { phone: readWidth(phone, 375), desktop: readWidth(desktop, 1280) };
+  const widths = {
+    phone: readWidth(phone, 375),
+    desktop: readWidth(desktop, 1280),
+  };
   if (widths.phone >= widths.desktop)
     throw new Error("The phone width must be smaller than the desktop width.");
-  const keyboardTask = flag ? await loadTask(captureId) : undefined;
+  const keyboardTask = flag
+    ? await loadTask(captureId, recoveryFlag === "--try-recovery")
+    : undefined;
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
     // Chromium follows redirects at the network layer. Keep non-loopback destinations offline there too.
-    proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1,[::1]" },
+    proxy: {
+      server: "http://127.0.0.1:9",
+      bypass: "localhost,127.0.0.1,[::1]",
+    },
   });
   try {
     const measurements = {

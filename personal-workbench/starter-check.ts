@@ -28,7 +28,7 @@ export function fits(r: Reading) {
   return r.actionBottom <= r.height && r.titleHeight <= r.height * 0.35;
 }
 
-function valid(r: Reading, size: Size) {
+export function validReading(r: Reading, size: Size) {
   return (
     r.width === size.width &&
     r.height === size.height &&
@@ -51,8 +51,8 @@ export function safeToOffer(before: Reading[], after: Reading[]) {
       return (
         a &&
         b &&
-        valid(a, size) &&
-        valid(b, size) &&
+        validReading(a, size) &&
+        validReading(b, size) &&
         a.taskPassed &&
         b.taskPassed &&
         !a.overflow &&
@@ -94,7 +94,7 @@ function measure(html: string, size: Size, signal: AbortSignal) {
     }
     function receive(event: MessageEvent) {
       if (event.source !== frame.contentWindow || event.data?.run !== run) return;
-      if (!valid(event.data, size)) return stop();
+      if (!validReading(event.data, size)) return stop();
       dispose();
       resolve(event.data);
     }
@@ -104,17 +104,43 @@ function measure(html: string, size: Size, signal: AbortSignal) {
   });
 }
 
+export const readingModes = ["standard", "large", "spaced"] as const;
+export type ReadingMode = (typeof readingModes)[number];
+export const modeLabels = {
+  standard: "Standard",
+  large: "Larger type",
+  spaced: "Wider spacing",
+} as const;
+
+// Use the same fixed styles in measured copies and in the screen inspector.
+// Generated HTML only. Neither the project nor the downloadable page is edited.
+export function readingPreview(html: string, mode: ReadingMode) {
+  if (mode === "standard") return html;
+  const css =
+    mode === "large"
+      ? "html{font-size:150%!important}"
+      : "*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}";
+  return html.replace(
+    "</head>",
+    () => '<style data-focus-reading="' + mode + '">' + css + "</style></head>",
+  );
+}
+
+export async function measureReading(html: string, mode: ReadingMode, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const copy = readingPreview(html, mode);
+  const results = [];
+  for (const size of sizes) results.push(await measure(copy, size, signal));
+  return results;
+}
+
 // Only generated starters can enter the sandbox. Source-trial uploads never reach this path.
 export async function checkStarter(
   kind: Kind,
   draft: Starter,
   signal: AbortSignal,
 ): Promise<Report> {
-  const sample = async (html: string) => {
-    const results = [];
-    for (const size of sizes) results.push(await measure(html, size, signal));
-    return results;
-  };
+  const sample = (html: string) => measureReading(html, "standard", signal);
   const original = await sample(buildStarter(kind, draft));
   if (original.some((r) => !r.taskPassed || r.overflow) || original.every(fits))
     return { original };

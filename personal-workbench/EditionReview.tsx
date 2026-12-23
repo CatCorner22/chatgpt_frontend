@@ -36,7 +36,7 @@ import "./edition.css";
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Keep the CLI modular in the repo and the download self-contained.
 const captureScript = captureSource.replace(
-  'import { checkKeyboardTask } from "./keyboard-task.mjs";',
+  'import { checkKeyboardTask, validTask } from "./keyboard-task.mjs";',
   () => keyboardSource,
 );
 function download(name: string, body: string, type: string) {
@@ -53,7 +53,11 @@ function readSaved() {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(storageKey);
-    return { raw, session: raw !== null ? restoreSession(raw) : null, notice: "" };
+    return {
+      raw,
+      session: raw !== null ? restoreSession(raw) : null,
+      notice: "",
+    };
   } catch {
     return {
       raw,
@@ -103,12 +107,25 @@ function ReviewForm({
     const keyboardTask = fields.has("tryKeyboard")
       ? {
           role: fields.get("controlRole"),
+          ...(fields.get("controlRole") === "recovery" && {
+            field: String(fields.get("fieldName") ?? "").trim(),
+            sample: fields.get("sampleType"),
+            error: String(fields.get("controlError") ?? "").trim(),
+          }),
           name: String(fields.get("controlName") ?? "").trim(),
           outcome: String(fields.get("controlOutcome") ?? "").trim(),
         }
       : undefined;
     if (keyboardTask && !validKeyboardTask(keyboardTask)) {
-      setError("Enter the control name and expected result.");
+      setError(
+        fields.get("controlRole") === "recovery"
+          ? "Enter the field name, button name, and two different messages for the error and confirmation."
+          : "Enter the control name and expected result.",
+      );
+      return;
+    }
+    if (keyboardTask?.role === "recovery" && !fields.has("recovery")) {
+      setError("Select Include error recovery to keep the manual recovery checks with this test.");
       return;
     }
     start(task, phone, desktop, fields.has("recovery"), keyboardTask);
@@ -159,9 +176,11 @@ export default function EditionReview() {
   const [storageNotice, setStorageNotice] = useState("");
   const [replace, setReplace] = useState(false);
   const [capturePhase, setCapturePhase] = useState<Phase>("baseline");
-  const [pending, setPending] = useState<{ session: Session; phase: Phase; review: Review } | null>(
-    null,
-  );
+  const [pending, setPending] = useState<{
+    session: Session;
+    phase: Phase;
+    review: Review;
+  } | null>(null);
   const [captureNotice, setCaptureNotice] = useState("");
   const replaceTrigger = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
@@ -251,7 +270,10 @@ export default function EditionReview() {
       ...session,
       review: {
         ...review,
-        observations: { ...review.observations, [v]: { ...pair, [phase]: updated } },
+        observations: {
+          ...review.observations,
+          [v]: { ...pair, [phase]: updated },
+        },
       },
     });
     setNotice("");
@@ -465,9 +487,11 @@ export default function EditionReview() {
                     Download keyboard task
                   </button>
                   <p>
-                    Keep both files in the same folder. The command tries up to 40 Tab presses, then
-                    uses Enter or Space on the selected control. Use a disposable local copy with
-                    test data. A custom click handler can still change that copy.
+                    Keep both files in the same folder.{" "}
+                    {review.keyboardTask.role === "recovery"
+                      ? "The two flags allow Focus to submit a blank field and a fixed sample by keyboard. Focus blocks network requests during this check. Verify both messages on a disposable local copy."
+                      : "The command tries up to 40 Tab presses, then uses Enter or Space on the selected control. Use a disposable local copy with test data."}{" "}
+                    Page scripts can still change that copy.
                   </p>
                 </>
               )}
@@ -508,6 +532,7 @@ export default function EditionReview() {
                   " " +
                   (session.history.length + 1) +
                   (review.keyboardTask ? " --try-keyboard" : "") +
+                  (review.keyboardTask?.role === "recovery" ? " --try-recovery" : "") +
                   " > focus-" +
                   importPhase +
                   "-" +

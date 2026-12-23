@@ -1,4 +1,4 @@
-# Focus Personal Workbench
+# Focus Personal Workbench v11
 
 From the repository root, use Node.js 24 and run `npm ci` followed by `npm run build:personal-workbench`. Open `artifacts/personal-workbench/Focus-Personal-Workbench.html` in Chromium. For a stable browser origin on your own computer, serve the artifact directory with `python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/personal-workbench` and open `http://127.0.0.1:8000/Focus-Personal-Workbench.html`. A local file or loopback server has no hosting fee.
 
@@ -31,6 +31,16 @@ Project files contain your text and embedded photo. Keep them private. The file 
 - Add a JPEG, WebP, or PNG up to 10 MiB, 40 megapixels, and 16,384 pixels per side. Your browser re-encodes it locally as a JPEG with a maximum dimension of 1,600 pixels. Transparent pixels become white. The original file stays unchanged. Choose the top, center, or bottom crop, or select **Entire photo**. Describe meaningful photos and leave decorative ones blank.
 - In Preview, choose **Explore layouts**. Check six combinations for the current design, or choose **Check all 18 layouts** to include Classic, Studio, and Print. A suggestion must fit more screens, preserve every previous fit, and keep the first entry within reach.
 - Select **Tested screen** to see the exact dimensions of any of the eight checks. Switch between **Show original layout** and **Show selection** to compare where the main action lands. **Save layout results** downloads the measurements without project text or the photo. Alternatives include verified repairs. Applying a choice reruns checks. Canceling preserves the current version.
+
+### Compare reading settings
+
+In **Explore layouts**, wait for the standard results, then choose **Check reading settings**. Each candidate uses the same HTML throughout. Focus repeats the task at all eight sizes with a 150% root font size and, separately, with wider letter, word, line, and paragraph spacing. It never shrinks the text to pass this check. Choose a setting and a tested screen. **Review first issue** starts with task or horizontal scrolling problems. **Next issue** steps through the remaining cases. **Show original layout** updates the scores, screen choices, and preview together.
+
+Compare the two counts. A fit includes the task, horizontal fit, heading height, and position of the primary action. First entry counts screens with at least 32 pixels of space below the start of the content. For example, moving Add above a checklist can bring the button into view and move the first item down. Focus lists gains and losses separately. You choose whether that tradeoff is worthwhile. A suggested layout must preserve all existing fits, avoid pushing the action or entry farther out of reach, and pass every task and width check. You can inspect any layout, cancel an unfinished run, or return to standard settings.
+
+**Save layout results** keeps the standard measurements in version 1 and adds large and spaced rows in version 2 when the extra checks have finished. It leaves out project text, photos, and frame identifiers. **Download HTML** always uses the selected design without the testing styles. These are browser simulations of two text preferences. They do not establish accessibility, account for every zoom behavior, or judge the visual quality of a design.
+
+To exercise all four built-in drafts from the repository root, run `node personal-workbench/reading-smoke.mjs` after building and installing Chromium. In the offline kit, pass a new output directory as the first argument to use the adjacent Examples folder, save measured alternatives, and compare the actual downloads with their previews.
 
 ## Compare designs
 
@@ -78,6 +88,14 @@ Open **Measure a local preview**. Save the script and **Download keyboard task**
 The checker uses a fresh Chromium context at each width. It looks for one matching control, tries up to 40 Tab presses, and activates the focused control with Enter or Space. It checks for new visible text or a newly checked state. Keyboard mode limits HTTP requests to GET and HEAD on the local origin, and closes WebSockets. Local JavaScript and GET handlers can still have effects. Use a trusted, standalone test page. Never run this against production.
 
 An inconclusive result remains incomplete. Rerun a fresh capture when an action is ambiguous, interrupted, or already satisfied. Real keyboard testing of one action cannot establish full task completion, visual focus quality, or screen reader support. Record your own observations before promoting a revision.
+
+### Check recovery from a form error
+
+Choose **Revision review**, keep **Include error recovery** selected, and enable **Test one action by keyboard**. Under **Control type**, choose **Form error and recovery**. Use **Fill in the Field Notes example** for the included React/Vite sample. Otherwise give the exact field and button names, the message after an empty submission, and the confirmation after correction. Choose one of the two fixed samples. Never use real contact details.
+
+Use a trusted, disposable local copy with an initially blank native text or email input and a single submit button. The form must cancel native submission locally, have no explicit action, target, or method, and display both results on the page. The collector requires both `--try-keyboard` and `--try-recovery`. It takes the browser offline for this action. Local event handlers can still have effects.
+
+Run the command shown for each phase and import the matching capture. Focus attempts a blank submission, looks for the error, returns to the field, types the sample, and checks for a new confirmation and a cleared error. A stale error, premature success, ambiguous controls, or an interrupted check cannot earn a pass. Review both widths and complete the manual checks separately. Keep the task and capture files private. They include the labels and expected messages you supplied.
 
 ## Source
 

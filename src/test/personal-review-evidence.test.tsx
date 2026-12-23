@@ -111,3 +111,32 @@ it("recovers the exact unreadable text before explicitly replacing or keeping it
   expect(localStorage.getItem(storageKey)).toBe(raw);
   expect(screen.queryByRole("button", { name: "Start review" })).not.toBeInTheDocument();
 });
+
+it("fills a Field Notes recovery task and requires the manual recovery checks", async () => {
+  render(<EditionReview />);
+  fireEvent.change(screen.getByLabelText("Task to repeat"), {
+    target: { value: "Join the local list" },
+  });
+  fireEvent.click(screen.getByLabelText("Test one action by keyboard"));
+  fireEvent.change(screen.getByLabelText("Control type"), { target: { value: "recovery" } });
+  fireEvent.click(screen.getByRole("button", { name: "Fill in the Field Notes example" }));
+  fireEvent.click(screen.getByLabelText(/Include error recovery/));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Select Include error recovery");
+  expect(localStorage.getItem(storageKey)).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Include error recovery/));
+  fireEvent.click(screen.getByRole("button", { name: "Start review" }));
+  expect(screen.getByText(/--try-keyboard --try-recovery/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Download keyboard task" }));
+  const saved = await downloaded.text();
+  expect(saved).not.toContain("reader@example.test");
+  expect(JSON.parse(saved).keyboardTask).toEqual({
+    role: "recovery",
+    name: "Join the list",
+    field: "Email address",
+    sample: "email",
+    error: "Enter an email address, then try again.",
+    outcome: "You are on the local preview list.",
+  });
+  expect(screen.getByLabelText("Phone Error recovery Revision")).toHaveValue("untested");
+});

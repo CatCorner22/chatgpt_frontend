@@ -17,7 +17,16 @@ export type Viewport = (typeof viewports)[number];
 export type Phase = (typeof phases)[number];
 export type Check = keyof typeof checks;
 export type Observation = "untested" | "pass" | "fail";
-export type KeyboardTask = { role: "button" | "link" | "checkbox"; name: string; outcome: string };
+export type KeyboardTask =
+  | { role: "button" | "link" | "checkbox"; name: string; outcome: string }
+  | {
+      role: "recovery";
+      field: string;
+      sample: "email" | "text";
+      name: string;
+      error: string;
+      outcome: string;
+    };
 type Journey = { status: "passed" | "failed" | "inconclusive"; reason: string };
 type Measurements = {
   scrollWidth: number;
@@ -28,25 +37,50 @@ type Measurements = {
 export function validKeyboardTask(task: unknown): task is KeyboardTask {
   return (
     object(task) &&
-    ["button", "link", "checkbox"].includes(String(task["role"])) &&
     typeof task["role"] === "string" &&
+    ["button", "link", "checkbox", "recovery"].includes(task["role"]) &&
     typeof task["name"] === "string" &&
     !!task["name"].trim() &&
     task["name"].length <= 100 &&
     typeof task["outcome"] === "string" &&
+    (task["role"] !== "recovery" ||
+      (typeof task["field"] === "string" &&
+        !!task["field"].trim() &&
+        task["field"].length <= 100 &&
+        (task["sample"] === "email" || task["sample"] === "text") &&
+        typeof task["error"] === "string" &&
+        !!task["error"].trim() &&
+        task["error"].length <= 160 &&
+        task["error"].trim().replace(/\s+/g, " ") !==
+          task["outcome"].trim().replace(/\s+/g, " "))) &&
     (task["role"] === "checkbox"
       ? task["outcome"] === ""
       : !!task["outcome"].trim() && task["outcome"].length <= 160)
   );
 }
 export function sameKeyboardTask(a: KeyboardTask | undefined, b: unknown) {
-  return a
-    ? validKeyboardTask(b) && a.role === b.role && a.name === b.name && a.outcome === b.outcome
-    : b === undefined;
+  if (!a) return b === undefined;
+  if (!validKeyboardTask(b) || a.role !== b.role || a.name !== b.name || a.outcome !== b.outcome)
+    return false;
+  return (
+    a.role !== "recovery" ||
+    (b.role === "recovery" && a.field === b.field && a.sample === b.sample && a.error === b.error)
+  );
 }
-function validJourney(value: unknown): value is Journey {
+function validJourney(value: unknown, task: KeyboardTask): value is Journey {
   if (!object(value) || typeof value["reason"] !== "string") return false;
-  if (value["status"] === "passed") return value["reason"] === "observed";
+  if (value["status"] === "passed")
+    return value["reason"] === (task.role === "recovery" ? "recovered" : "observed");
+  if (value["status"] === "failed" && task.role === "recovery")
+    return [
+      "disabled",
+      "not-visible",
+      "obscured",
+      "missing-error",
+      "missing-success",
+      "stale-error",
+      "accepted-blank",
+    ].includes(value["reason"]);
   if (value["status"] === "failed")
     return [
       "disabled",
@@ -87,7 +121,11 @@ export function captureOverrides(snapshot: Snapshot) {
   const captured = capturedResults(snapshot.measured);
   return (["overflow", "errors"] as const)
     .filter((check) => snapshot.results[check] !== captured[check])
-    .map((check) => ({ check, captured: captured[check], manual: snapshot.results[check] }));
+    .map((check) => ({
+      check,
+      captured: captured[check],
+      manual: snapshot.results[check],
+    }));
 }
 export const checkIds = Object.keys(checks) as Check[];
 export type Review = {
@@ -185,11 +223,11 @@ export function validWidth(value: unknown): value is number {
 function validMeasurement(
   value: unknown,
   width: number,
-  requiresJourney: boolean,
+  task: KeyboardTask | undefined,
 ): value is Measurements {
   return (
     object(value) &&
-    (requiresJourney ? validJourney(value["journey"]) : value["journey"] === undefined) &&
+    (task ? validJourney(value["journey"], task) : value["journey"] === undefined) &&
     count(value["viewportWidth"]) &&
     value["viewportWidth"] > 0 &&
     value["viewportWidth"] <= width &&
@@ -214,7 +252,8 @@ export function isReview(value: unknown): value is Review {
     !object(value["observations"])
   )
     return false;
-  const { widths, observations } = value;
+  const { widths, observations, keyboardTask } = value;
+  if (keyboardTask?.role === "recovery" && !value["includeRecovery"]) return false;
   if (
     !validWidth(widths["phone"]) ||
     !validWidth(widths["desktop"]) ||
@@ -236,7 +275,7 @@ export function isReview(value: unknown): value is Review {
       const results = snap["results"];
       return (
         (snap["measured"] === null ||
-          validMeasurement(snap["measured"], widths[v] as number, !!value["keyboardTask"])) &&
+          validMeasurement(snap["measured"], widths[v] as number, keyboardTask)) &&
         checkIds.every(
           (id) =>
             ["untested", "pass", "fail"].includes(String(results[id])) &&
@@ -282,7 +321,7 @@ export function readCapture(
   for (const viewport of viewports) {
     const width = review.widths[viewport],
       sample = measurements[viewport];
-    if (widths[viewport] !== width || !validMeasurement(sample, width, !!review.keyboardTask))
+    if (widths[viewport] !== width || !validMeasurement(sample, width, review.keyboardTask))
       throw new Error(
         "The capture must contain both review widths and valid measurements. Repeat it at the widths shown here.",
       );
@@ -291,7 +330,10 @@ export function readCapture(
       scrollWidth: sample.scrollWidth,
       pageErrorCount: sample.pageErrorCount,
       ...(sample.journey && {
-        journey: { status: sample.journey.status, reason: sample.journey.reason },
+        journey: {
+          status: sample.journey.status,
+          reason: sample.journey.reason,
+        },
       }),
     };
   }
@@ -315,7 +357,11 @@ export function applyCapture(
         measured,
         results: {
           ...(resetChecks
-            ? ({ keyboard: "untested", names: "untested", recovery: "untested" } as const)
+            ? ({
+                keyboard: "untested",
+                names: "untested",
+                recovery: "untested",
+              } as const)
             : previous.results),
           ...capturedResults(measured),
         },

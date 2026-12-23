@@ -415,3 +415,99 @@
     outline-offset: -4px;
   }
 }
+
+.reading-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1rem;
+  padding: 0.8rem 1rem;
+  margin: 0.4rem 0 0.9rem;
+  border: 1px solid #bfdad9;
+  border-radius: 0.8rem;
+  background: #edf7f5;
+}
+.reading-check > div {
+  flex: 1 1 21rem;
+  min-width: 0;
+}
+.reading-check strong,
+.screen-check .review-issue {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.reading-check p {
+  margin: 0.2rem 0;
+  font-size: 0.925rem;
+  color: #35515b;
+}
+.reading-check .layout-progress {
+  margin: 0.55rem 0 0;
+}
+.reading-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.8rem 0.8rem 0;
+}
+.reading-strip button {
+  flex: 1 1 8rem;
+  text-align: center;
+  padding: 0.5rem 0.25rem;
+  font-size: 0.925rem;
+}
+.reading-strip strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.screen-check .review-issue {
+  margin: 0 0.9rem 0.9rem;
+  color: #733914;
+  border-color: #cba78f;
+  background: #fff8ed;
+  font-size: 0.94rem;
+}
+.review-issue svg {
+  flex: none;
+}
+.layout-review .screen-controls .file-action {
+  margin: 0;
+}
+.layout-review .screen-controls label {
+  margin: 0;
+}
+@media (forced-colors: active) {
+  .reading-strip [aria-pressed="true"],
+  .layout-trials [aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}
+.reach-summary {
+  margin: 0.85rem 0;
+  font-size: 0.93rem;
+}
+.reach-summary dl {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.reach-summary dl div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
+  padding: 0.32rem 0;
+  border-bottom: 1px solid #d9e6e8;
+}
+.reach-summary dt {
+  font-weight: 650;
+  color: #164851;
+}
+.reach-summary dd {
+  margin: 0;
+}
+.reach-summary p {
+  margin: 0.6rem 0;
+  color: #405964;
+}

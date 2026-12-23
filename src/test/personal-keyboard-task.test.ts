@@ -118,3 +118,92 @@ describe("existing project keyboard evidence", () => {
     ).toBe(true);
   });
 });
+
+describe("local form recovery", () => {
+  const task = {
+    role: "recovery",
+    name: "Join the list",
+    field: "Email address",
+    sample: "email",
+    error: "Enter an email.",
+    outcome: "Joined.",
+  } as const;
+  const recovered = { status: "passed", reason: "recovered" };
+  const stale = { status: "failed", reason: "stale-error" };
+  function reviewForRecovery(): Review {
+    const review = trial();
+    review.keyboardTask = task;
+    review.includeRecovery = true;
+    for (const v of viewports)
+      for (const phase of phases) review.observations[v][phase].results.recovery = "pass";
+    return review;
+  }
+  function recover(
+    review: Review,
+    phase: "baseline" | "revision",
+    phone = recovered,
+    reset = false,
+  ) {
+    const capture = file(review, phase, phone);
+    capture.measurements.desktop.journey = recovered;
+    return applyCapture(review, phase, readCapture(capture, review, { phase, attempt: 1 }), reset);
+  }
+  it.each([
+    { sample: "arbitrary input" },
+    { field: " " },
+    { field: "x".repeat(101) },
+    { error: " " },
+    { error: "x".repeat(161) },
+    { error: "  Joined. " },
+    { outcome: " Enter    an email. " },
+  ])("rejects an invalid recovery definition %o", (patch) => {
+    expect(isReview({ ...reviewForRecovery(), keyboardTask: { ...task, ...patch } })).toBe(false);
+  });
+  it.each([
+    { field: "Other" },
+    { sample: "text" },
+    { name: "Other" },
+    { outcome: "Other" },
+    { error: "Other" },
+  ])("requires the same task for both phases %o", (change) => {
+    const review = reviewForRecovery();
+    const capture = file(review, "revision", recovered);
+    capture.measurements.desktop.journey = recovered;
+    expect(() =>
+      readCapture({ ...capture, keyboardTask: { ...task, ...change } }, review, {
+        phase: "revision",
+        attempt: 1,
+      }),
+    ).toThrow("different keyboard task");
+  });
+  it("keeps form evidence distinct from evidence for a single action", () => {
+    expect(() => recover(reviewForRecovery(), "revision", passed)).toThrow();
+    expect(() => record(trial(), "revision", recovered)).toThrow();
+    expect(() => record(trial(), "revision", stale)).toThrow();
+    expect(() =>
+      recover(reviewForRecovery(), "revision", { status: "passed", reason: "missing-success" }),
+    ).toThrow();
+  });
+  it("keeps manual recovery evidence mandatory", () => {
+    const review = reviewForRecovery();
+    expect(isReview({ ...review, includeRecovery: false })).toBe(false);
+    const after = recover(recover(review, "baseline"), "revision", recovered, true);
+    expect(after.observations.phone.revision.results.recovery).toBe("untested");
+    expect(assess(after).verdict).toBe("Review incomplete");
+    const session = sessionFor(after);
+    expect(archiveAttempt(session, true, now)).toBe(session);
+  });
+  it("compares a stale error and a correction and preserves promotion history", () => {
+    const review = recover(recover(reviewForRecovery(), "baseline", stale), "revision");
+    expect(assess(review)).toMatchObject({
+      verdict: "Improvement verified",
+      improved: 1,
+      pairs: 12,
+    });
+    const next = archiveAttempt(sessionFor(review), true, now);
+    expect(next.baselineFrom).toBe(1);
+    expect(restoreSession(JSON.stringify(next))).toEqual(next);
+    next.review.keyboardTask = { ...task, error: "Different error" };
+    expect(() => restoreSession(JSON.stringify(next))).toThrow();
+  });
+});

@@ -116,10 +116,10 @@ try {
     return html;
   }
 
-  // Enter at the real first page with a blank browser and reach both starting modes.
+  // Enter at the real first page and check every project choice before navigating.
   await page.goto(origin.href);
   await heading("Where do we start?").waitFor();
-  const start = (kind) => page.getByRole("radio", { name: kind + " app or website", exact: true });
+  const start = (name) => page.getByRole("radio", { name, exact: true });
   const continueButton = button("Continue");
   const kite = page.getByRole("img", { name: "Reverie walking with her kite" });
   await kite.evaluate((image) => image.decode());
@@ -134,8 +134,9 @@ try {
     protectedArt.find((item) => item.path === "brand/reverie-kite.webp").sha256,
   );
   for (const choice of [
-    start("New"),
-    start("Existing"),
+    start("New app"),
+    start("New website"),
+    start("Edit existing app or website"),
     continueButton,
     link("Browse designer layouts"),
   ]) {
@@ -146,7 +147,7 @@ try {
     );
   }
   await page.screenshot({ path: directory + "/garden-entry.png" });
-  await start("Existing").check();
+  await start("Edit existing app or website").check();
   await continueButton.press("Enter");
   await heading("Gather your content").waitFor();
   await link("Work on the page content").click();
@@ -155,7 +156,7 @@ try {
   );
   await link("Focus home").click();
   await button("Change starting point").click();
-  await start("New").check();
+  await start("New website").check();
 
   // The one-click shortcut and the first four map stops are reachable from Continue, in order.
   await continueButton.focus();

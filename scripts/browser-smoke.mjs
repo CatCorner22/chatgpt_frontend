@@ -37,10 +37,14 @@ async function newVisitor(owner, width) {
 }
 
 async function enterNewWebsite(page) {
-  await page.getByRole("radio", { name: "New app or website" }).check();
+  await page.getByRole("radio", { name: "New website" }).check();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("link", { name: "Work on the page content" }).click();
   assert(await page.getByRole("radio", { name: /^A new site or app/ }).isChecked());
+  assert.equal(
+    await page.getByRole("button", { name: "Website", exact: true }).getAttribute("aria-pressed"),
+    "true",
+  );
 }
 
 async function downloaded(page, name) {

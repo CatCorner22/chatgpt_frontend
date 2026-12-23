@@ -43,7 +43,8 @@ export default function EditionGuide() {
     const words = normalize([entry.kind, entry.id, entry.title, ...entry.topics].join(" "));
     return terms.every((term) => words.includes(term));
   });
-  const selected = results.find((entry) => entry.kind + " " + entry.id === current) ?? results[0];
+  const visible = results.slice(0, limit);
+  const selected = visible.find((entry) => entry.kind + " " + entry.id === current) ?? visible[0];
   const selectedKey = selected ? selected.kind + " " + selected.id : "";
   async function choosePdf(file?: File) {
     const sequence = ++reading.current;
@@ -103,7 +104,7 @@ export default function EditionGuide() {
         {terms.length || showAll ? results.length + " results" : "New in the tenth edition"}
       </p>
       <ul className="edition-results">
-        {results.slice(0, limit).map((entry) => {
+        {visible.map((entry) => {
           const key = entry.kind + " " + entry.id;
           return (
             <li key={key}>

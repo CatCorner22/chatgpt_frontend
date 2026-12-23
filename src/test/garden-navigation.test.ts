@@ -4,7 +4,7 @@ import { STRATOSPHERE_GROUPS } from "@/lib/stratosphere";
 
 describe("Garden workshop navigation", () => {
   it("carries only a supported project type into a plain Studio visit", () => {
-    for (const start of ["new", "existing"]) {
+    for (const start of ["new", "app", "website", "existing"]) {
       expect(parseGardenSearch({ view: "studio", start })).toEqual({ view: "studio", start });
       expect(parseGardenSearch({ view: "studio", start, panel: "stratosphere" })).toEqual({
         view: "studio",

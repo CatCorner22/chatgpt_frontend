@@ -457,6 +457,25 @@ describe("Target prepares a truthful trial handoff", () => {
 });
 
 describe("Target includes owner-selected Garden decisions", () => {
+  it.each(["app", "website"] as const)(
+    "only attaches an explicit %s brief to a matching new design",
+    async (experience) => {
+      const design = { ...entry, state: { ...entry.state, purpose: { experience } } };
+      const draft = complete({ integration: "new" });
+      const brief = newGardenJourney(entry.id, experience);
+      const zip = await JSZip.loadAsync(await prepareTargetPack(draft, design, brief));
+      expect(await zip.file("DESIGN.md")!.async("string")).toContain(
+        '"goal": "' + experience + '"',
+      );
+      await expect(
+        prepareTargetPack(draft, design, {
+          ...brief,
+          goal: experience === "app" ? "website" : "app",
+        }),
+      ).rejects.toThrow(/different design or starting point/);
+    },
+  );
+
   it("binds the brief to the exact saved design and goal, and preserves it inside the received ZIP", async () => {
     const journey = {
       ...newGardenJourney(entry.id, "existing"),

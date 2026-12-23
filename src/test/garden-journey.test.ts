@@ -13,6 +13,21 @@ import {
 beforeEach(() => localStorage.clear());
 
 describe("Garden journey briefs", () => {
+  it.each(["app", "website"] as const)(
+    "round-trips the explicit %s path and limits website layouts to websites",
+    (goal) => {
+      const brief = {
+        ...newGardenJourney(null, goal),
+        decisions: { plan: { choice: "scannable-sections", note: "" } },
+      };
+      const json = gardenJourneyJson(brief);
+      expect(importGardenJourney(json, null)).toEqual(brief);
+      expect(JSON.parse(json).authoredWebsiteLayoutSuggestion?.layout ?? null).toBe(
+        goal === "website" ? "journal" : null,
+      );
+    },
+  );
+
   it("keeps an unassigned brief, different saved designs and separate owners independent", () => {
     const first = createOwnerStorage(localStorage, "first");
     const second = createOwnerStorage(localStorage, "second");

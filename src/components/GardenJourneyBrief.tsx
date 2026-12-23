@@ -19,7 +19,12 @@ import {
   writeGardenJourney,
   type GardenJourney,
 } from "@/lib/garden-journey";
-import type { GardenGoal, GardenStep } from "@/lib/garden-content";
+import {
+  GARDEN_STARTS,
+  isGardenGoal,
+  type GardenGoal,
+  type GardenStep,
+} from "@/lib/garden-content";
 
 function message(cause: unknown) {
   return cause instanceof Error && cause.name === "Error"
@@ -210,12 +215,19 @@ export function GardenJourneyBrief({
                 <select
                   aria-label="Project starting point"
                   value={draft.goal}
-                  onChange={(event) =>
-                    change({ ...draft, goal: event.target.value === "new" ? "new" : "existing" })
-                  }
+                  onChange={(event) => {
+                    if (isGardenGoal(event.target.value))
+                      change({ ...draft, goal: event.target.value });
+                  }}
                 >
-                  <option value="existing">Improve an existing project</option>
-                  <option value="new">Start a new project</option>
+                  {draft.goal === "new" && (
+                    <option value="new">New project (type unspecified)</option>
+                  )}
+                  {GARDEN_STARTS.map((start) => (
+                    <option key={start.id} value={start.id}>
+                      {start.title}
+                    </option>
+                  ))}
                 </select>
               </label>
               {JOURNEY_FIELDS.map(({ id, label, example }) => (

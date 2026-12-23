@@ -15,7 +15,7 @@ const operations = vi.hoisted(() => ({
   search: { view: "studio", panel: "stratosphere" } as {
     view: "studio";
     panel?: "stratosphere";
-    start?: "new" | "existing";
+    start?: "new" | "existing" | "app" | "website";
   },
   step: vi.fn(),
   directions: vi.fn(),
@@ -318,6 +318,58 @@ describe("Studio and My designs version ownership", () => {
 });
 
 describe("Garden-directed Studio start", () => {
+  it.each(["app", "website"] as const)(
+    "opens an explicitly chosen new %s in its Studio mode",
+    async (start) => {
+      operations.search = { view: "studio", start };
+      render(<FocusHome />);
+      await screen.findByRole("button", { name: "Start fixture directions" });
+      expect(saved()).toMatchObject({
+        integration: "new",
+        purpose: { experience: start },
+        past: [],
+      });
+    },
+  );
+
+  it("keeps a website draft recoverable when the owner switches to the app path", async () => {
+    operations.search = { view: "studio", start: "app" };
+    const website = { ...EMPTY, brief: "A pottery studio home page" };
+    localStorage.setItem(key, JSON.stringify(website));
+    render(<FocusHome />);
+    await screen.findByRole("heading", { name: "You have a saved draft" });
+    const previous = localStorage.getItem(key)!;
+    fireEvent.click(screen.getByRole("button", { name: "Start a separate draft" }));
+    await screen.findByRole("button", { name: "Start fixture directions" });
+    expect(saved()).toMatchObject({
+      integration: "new",
+      purpose: { experience: "app" },
+      brief: "",
+    });
+    const checkpoint = Object.keys(localStorage).find((name) =>
+      name.startsWith(key + ":recovery:"),
+    );
+    expect(localStorage.getItem(checkpoint!)).toBe(previous);
+  });
+
+  it("switches an otherwise untouched app start to a website without asking to save a blank draft", async () => {
+    operations.search = { view: "studio", start: "website" };
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...EMPTY, purpose: { ...EMPTY.purpose, experience: "app" } }),
+    );
+    render(<FocusHome />);
+    await screen.findByRole("button", { name: "Start fixture directions" });
+    expect(saved()).toMatchObject({
+      integration: "new",
+      purpose: { experience: "website" },
+      past: [],
+    });
+    expect(Object.keys(localStorage).some((name) => name.startsWith(key + ":recovery:"))).toBe(
+      false,
+    );
+  });
+
   it("lets an untouched saved workspace adopt either project type without a recovery copy", async () => {
     operations.search = { view: "studio", start: "existing" };
     localStorage.setItem(key, JSON.stringify({ ...EMPTY, integration: "new" }));

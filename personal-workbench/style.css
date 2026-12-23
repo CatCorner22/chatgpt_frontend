@@ -112,6 +112,7 @@ input[type="file"] {
   overflow: hidden;
 }
 .hero h1 {
+  text-wrap: balance;
   font:
     500 clamp(36px, 5.6vw, 68px)/0.97 Georgia,
     serif;
@@ -226,9 +227,11 @@ input[type="file"] {
   padding: 0 20px;
   margin-bottom: 14px;
 }
-.plan > summary {
-  padding: 13px 0;
-  font-weight: 650;
+.plan > h2 {
+  font:
+    500 1.8rem Georgia,
+    serif;
+  margin: 20px 0 12px;
 }
 .plan > form {
   padding: 0 0 18px;
@@ -600,5 +603,232 @@ footer.wrap {
     flex-basis: 100%;
     margin: 0;
     gap: 1rem;
+  }
+}
+.mast-inner nav button,
+.plan-link {
+  padding: 0.4rem 0;
+  color: #155a64;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 0.22rem;
+  min-height: 44px;
+}
+.pathway {
+  margin: 1.35rem 0;
+}
+@media (min-height: 630px) {
+  html {
+    scroll-padding-top: 11rem;
+  }
+  .pathway {
+    position: sticky;
+    top: 0;
+    padding: 0.55rem 0;
+    background: #f2f7fa;
+    z-index: 3;
+  }
+}
+.pathway li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pathway button {
+  overflow-wrap: anywhere;
+}
+.path-meta,
+.preview-tools {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.path-meta {
+  justify-content: space-between;
+  font-size: 0.92rem;
+  color: #35565f;
+}
+.pathway ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0;
+  gap: 0.5rem;
+}
+.pathway button {
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: white;
+  border: 1px solid #b2c9ce;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #264d58;
+  padding: 0.55rem;
+  line-height: 1.3;
+}
+.pathway button:disabled {
+  color: #536972;
+  background: #eaf1f5;
+  opacity: 1;
+}
+.pathway button span {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex-shrink: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+.pathway button[aria-current="step"],
+.starter-preview button[aria-pressed="true"] {
+  color: white;
+  background: #155a61;
+  border-color: #155a61;
+}
+.pathway button[aria-current="step"] span {
+  color: #0e4751;
+  background: #bef0dc;
+  border-color: transparent;
+}
+.project-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.project-choices button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto 1fr;
+  text-align: left;
+  padding: clamp(1.2rem, 2.5vw, 2rem);
+  gap: 0.55rem;
+  border: 1px solid #bfd4d8;
+  border-radius: 16px;
+  box-shadow: 0 6px 22px #16334508;
+  background: white;
+  color: #17474e;
+}
+.project-choices button:hover,
+.pathway button:enabled:not([aria-current]):hover {
+  background: #f4fffb;
+  border-color: #1c6d6f;
+}
+.project-choices button svg:first-child {
+  color: #1b6a69;
+}
+.project-choices button:nth-child(2) svg:first-child {
+  color: #67468c;
+}
+.project-choices button:nth-child(3) svg:first-child {
+  color: #245785;
+}
+.project-choices button svg:last-child {
+  grid-area: 1/2;
+}
+.project-choices strong {
+  font:
+    500 clamp(1.35rem, 2.3vw, 1.85rem)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  margin-top: 0.5rem;
+}
+.project-choices strong,
+.project-choices button > span {
+  grid-column: 1/-1;
+}
+.project-choices button > span {
+  color: #415d65;
+}
+.walk-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.walk-heading h1 {
+  font:
+    500 clamp(2rem, 4vw, 3.25rem)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.walk-heading img {
+  width: 4.6rem;
+}
+.starter-plan {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+.starter-plan form {
+  display: grid;
+  gap: 0.4rem;
+}
+.starter-plan form button {
+  justify-self: start;
+}
+.starter-preview iframe {
+  background: white;
+  display: block;
+  width: 100%;
+  height: clamp(26rem, 65vh, 50rem);
+  margin: 1.2rem auto;
+  border: 1px solid #add0ce;
+  border-radius: 0.75rem;
+}
+.starter-preview .phone {
+  max-width: 377px;
+}
+.next-review {
+  margin-top: 1rem;
+}
+@media (max-width: 760px) {
+  .pathway button {
+    flex-direction: column;
+    font-size: 0.8rem;
+    gap: 0.3rem;
+    padding: 0.45rem 0.15rem;
+    justify-content: flex-start;
+  }
+  .pathway ol {
+    gap: 0.25rem;
+  }
+  .project-choices {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .project-choices button {
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 0.25rem 0.8rem;
+    padding: 1rem;
+  }
+  .project-choices button svg:last-child {
+    grid-area: 1/3;
+  }
+  .project-choices strong,
+  .project-choices button > span {
+    grid-column: 2;
+    margin: 0;
+  }
+  .project-choices button > span {
+    font-size: 0.9rem;
+  }
+  .walk-heading img {
+    width: 3.4rem;
+  }
+}
+@media (forced-colors: active) {
+  .pathway button[aria-current="step"] {
+    outline: 3px solid Highlight;
   }
 }

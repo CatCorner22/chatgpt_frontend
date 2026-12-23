@@ -8,7 +8,13 @@ import { GardenStudioAction } from "@/components/GardenStudioAction";
 import { GardenDecisionGuide } from "@/components/GardenDecisionGuide";
 import { focusLocalStorage } from "@/lib/browser-storage";
 import { useDraftExitSave } from "@/hooks/useDraftExitSave";
-import { GARDEN_STEPS, getGardenStep, type GardenStepId } from "@/lib/garden-content";
+import {
+  GARDEN_PATH_HINTS,
+  GARDEN_STARTS,
+  GARDEN_STEPS,
+  getGardenStep,
+  type GardenStepId,
+} from "@/lib/garden-content";
 import { GARDEN_FORMULA } from "@/lib/garden-formula";
 import {
   GARDEN_DEFAULTS,
@@ -118,6 +124,14 @@ export function GardenHome() {
   const formula = GARDEN_FORMULA[step.id];
   const position = stops[index]!;
   const isGoal = step.id === "goal";
+  const path = GARDEN_STARTS.find((choice) => choice.id === preferences.goal);
+  const nextStop = GARDEN_STEPS[index + 1];
+  const intro =
+    step.id === "goal"
+      ? "I’m Reverie, your design guide."
+      : preferences.goal === "new"
+        ? step.intro
+        : GARDEN_PATH_HINTS[preferences.goal][step.id];
   const studio = step.action === "studio" || step.action === "gallery";
 
   const introduction = (
@@ -155,67 +169,80 @@ export function GardenHome() {
       <h1 ref={heading} id="garden-heading" tabIndex={-1}>
         {isGoal ? "Where do we start?" : step.title}
       </h1>
-      <p className="garden-intro">{isGoal ? "I’m Reverie, your design guide." : step.intro}</p>
-      <GardenResumeDesign />
+      <p className="garden-intro">{intro}</p>
+      {!isGoal && (
+        <section className="garden-path-position" aria-label="Where am I?">
+          <strong>{path?.title ?? "New project"}</strong>
+          <span>You are here · {step.title}</span>
+          <span>
+            {nextStop
+              ? `Next stop · ${nextStop.title}`
+              : "Final stop · Review your results in Telescope"}
+          </span>
+        </section>
+      )}
     </>
   );
 
   return (
     <div className="garden-page">
       <AppHeader />
-      <main
-        id="main-content"
-        className={isGoal ? "garden-layout garden-entry-layout" : "garden-layout"}
-        aria-busy={!ready}
-      >
-        {isGoal && (
-          <section className="garden-work garden-entry" aria-labelledby="garden-heading">
-            {introduction}
-            <fieldset className="garden-goals garden-entry-choices" disabled={!ready}>
-              <legend className="sr-only">Choose a starting point</legend>
-              {step.choices.map((choice) => (
-                <label key={choice.id} className="garden-goal">
-                  <input
-                    type="radio"
-                    name="garden-goal"
-                    value={choice.id}
-                    checked={preferences.goal === choice.id}
-                    onChange={() => change({ goal: choice.id === "existing" ? "existing" : "new" })}
-                    aria-labelledby={`garden-choice-${choice.id}`}
-                    aria-describedby={`garden-choice-help-${choice.id}`}
-                  />
+      <main id="main-content" className="garden-layout garden-entry-layout" aria-busy={!ready}>
+        <section className="garden-work garden-entry" aria-labelledby="garden-heading">
+          {introduction}
+          {isGoal && (
+            <>
+              <fieldset className="garden-goals garden-entry-choices" disabled={!ready}>
+                <legend className="sr-only">Choose a starting point</legend>
+                {GARDEN_STARTS.map((choice) => (
+                  <label key={choice.id} className="garden-goal">
+                    <input
+                      type="radio"
+                      name="garden-goal"
+                      value={choice.id}
+                      checked={preferences.goal === choice.id}
+                      onChange={() => change({ goal: choice.id })}
+                      aria-labelledby={`garden-choice-${choice.id}`}
+                      aria-describedby={`garden-choice-help-${choice.id}`}
+                    />
+                    <span>
+                      <strong id={`garden-choice-${choice.id}`}>{choice.title}</strong>
+                      <span id={`garden-choice-help-${choice.id}`}>{choice.benefit}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <div className="garden-actions">
+                <button
+                  className="garden-primary"
+                  type="button"
+                  disabled={!ready}
+                  onClick={() => visit("content")}
+                  aria-describedby="garden-entry-next"
+                >
+                  Continue <ArrowRight size={18} aria-hidden="true" />
+                </button>
+                <Link
+                  to="/layouts"
+                  className="garden-layout-shortcut"
+                  aria-labelledby="garden-layout-title"
+                  aria-describedby="garden-layout-help"
+                >
+                  <PanelsTopLeft size={22} aria-hidden="true" />
                   <span>
-                    <strong id={`garden-choice-${choice.id}`}>{choice.title}</strong>
-                    <span id={`garden-choice-help-${choice.id}`}>{choice.benefit}</span>
+                    <strong id="garden-layout-title">Browse designer layouts</strong>
+                    <span id="garden-layout-help">Preview six ways to arrange a page.</span>
                   </span>
-                </label>
-              ))}
-            </fieldset>
-            <div className="garden-actions">
-              <button
-                className="garden-primary"
-                type="button"
-                disabled={!ready}
-                onClick={() => visit("content")}
-              >
-                Continue <ArrowRight size={18} aria-hidden="true" />
-              </button>
-              <Link
-                to="/layouts"
-                className="garden-layout-shortcut"
-                aria-labelledby="garden-layout-title"
-                aria-describedby="garden-layout-help"
-              >
-                <PanelsTopLeft size={22} aria-hidden="true" />
-                <span>
-                  <strong id="garden-layout-title">Browse designer layouts</strong>
-                  <span id="garden-layout-help">Preview six ways to arrange a page.</span>
-                </span>
-                <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-            </div>
-          </section>
-        )}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </div>
+              <p id="garden-entry-next" className="garden-entry-next">
+                Next stop · {nextStop?.title}
+              </p>
+            </>
+          )}
+          <GardenResumeDesign />
+        </section>
         <aside className="garden-landscape" aria-label="Your journey with Reverie">
           <p className="garden-motto">A little clarity. A calmer path.</p>
           <div className="garden-map">
@@ -269,10 +296,8 @@ export function GardenHome() {
 
         <section
           className="garden-work garden-step-body"
-          aria-label={isGoal ? "Planning your project" : undefined}
-          aria-labelledby={isGoal ? undefined : "garden-heading"}
+          aria-label={isGoal ? "Planning your project" : "Work on this stop"}
         >
-          {!isGoal && introduction}
           <div className="garden-formula-row">
             <dl className="garden-formula" aria-label="Your next small step">
               <div>
@@ -302,7 +327,8 @@ export function GardenHome() {
           </div>
           {isGoal && (
             <p className="garden-scope-note">
-              {step.choices.find((choice) => choice.id === preferences.goal)?.tradeoff}
+              {path?.tradeoff ??
+                "Your saved path starts a new project. Choose an app or website to tailor the next stops."}
             </p>
           )}
           {isGoal && (
@@ -320,13 +346,6 @@ export function GardenHome() {
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-              {step.id === "direction" && (
-                <p className="garden-context">
-                  {preferences.goal === "existing"
-                    ? "Your starting point: an existing app or website. Keep its useful features as you explore."
-                    : "Your starting point: a new app or website. Make room for real content as you explore."}
-                </p>
-              )}
               <details className="garden-options">
                 <summary>
                   See the choices and tradeoffs <ChevronDown size={16} aria-hidden="true" />

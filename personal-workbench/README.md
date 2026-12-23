@@ -2,6 +2,16 @@
 
 From the repository root, use Node.js 24 and run `npm ci` followed by `npm run build:personal-workbench`. Open `artifacts/personal-workbench/Focus-Personal-Workbench.html` in Chromium. For a stable browser origin on your own computer, serve the artifact directory with `python -m http.server 8000 --bind 127.0.0.1 --directory artifacts/personal-workbench` and open `http://127.0.0.1:8000/Focus-Personal-Workbench.html`. A local file or loopback server has no hosting fee.
 
+## Choose a path
+
+The Garden Path shows your current step. Select a step to go back or choose **Project** to switch paths. The tab remembers your place and new-project drafts through refresh when session storage is available. Reopen source files and confirm the edit plan again after a refresh.
+
+- **New app** opens a checklist builder. Name the app, enter one item per line, and try adding and checking off an item. The exported app starts with the planned list on each load.
+- **New website** creates a one-page site. Enter one detail per line. A vertical bar between a topic and its answer creates a disclosure.
+- **Edit existing app or website** opens a trial plan and the React/Vite source workflow. Other frameworks have a developer handoff.
+
+For new projects, preview at full width or phone width and choose **Download HTML**. This saves the same HTML as the preview. Use **Revision review** to compare two versions of a task. The review notebook is shared across paths.
+
 ## Try a change
 
 Open the included Field Notes example or select a matching React/Vite page and CSS module from your project. Confirm the roles, inspect the proposed change, and use the commands in the downloaded bundle to apply and undo it on an isolated copy.
@@ -11,10 +21,10 @@ Open the included Field Notes example or select a matching React/Vite page and C
 Enter a visitor task and the two widths you will use each time. Capture the starting page and repeat after editing. You can record all observations manually. To measure whole-document overflow and uncaught page-load errors automatically, download the capture script from the review, or use the tracked copy with a running local preview.
 
 ```sh
-node personal-workbench/capture-preview.mjs http://localhost:5173 375 1280 > focus-before.json
+node personal-workbench/capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID > focus-before.json
 ```
 
-Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an installed Chromium executable. The collector expects a locally self-contained page. Import the JSON into the appropriate phase. Test the actual task by keyboard, inspect the accessible names of its controls, and exercise an error and its recovery where applicable. These observations supply the remaining comparisons.
+Copy the review ID and widths shown under **Measure a local preview**. The ID helps prevent mixing tasks. For reviews created in earlier versions, omit the ID. Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an installed Chromium executable. The collector expects a locally self-contained page. Verify the page and phase before importing the JSON. Test the actual task by keyboard, inspect the accessible names of its controls, and exercise an error and its recovery where applicable. These observations supply the remaining comparisons.
 
 Record a failed attempt before trying a repair. Once the revision passes all selected checks, it can become the next baseline. The review and its history are saved in this browser profile. Download the JSON for a portable record. Uploaded source files and the selected PDF remain in tab memory.
 

@@ -4,6 +4,7 @@ import captureScript from "./capture-preview.mjs?raw";
 import {
   applyCapture,
   assess,
+  captureOverrides,
   checks,
   includedChecks,
   newReview,
@@ -14,6 +15,7 @@ import {
   type Check,
   type Observation,
   type Phase,
+  type Review,
   type Viewport,
 } from "./review-model";
 import {
@@ -41,15 +43,26 @@ function readSaved() {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(storageKey);
-    return { raw, session: raw ? restoreSession(raw) : null, notice: "" };
+    return { raw, session: raw !== null ? restoreSession(raw) : null, notice: "" };
   } catch {
     return {
       raw,
       session: null,
       notice:
-        "The saved review is unavailable. You can start a new review or export your work as JSON.",
+        raw === null ? "Browser storage is unavailable. Download your review to keep a copy." : "",
     };
   }
+}
+function exportedOverrides(review: Review) {
+  return viewports.flatMap((viewport) =>
+    phases.flatMap((phase) =>
+      captureOverrides(review.observations[viewport][phase]).map((change) => ({
+        viewport,
+        phase,
+        ...change,
+      })),
+    ),
+  );
 }
 function ReviewForm({
   start,
@@ -121,6 +134,9 @@ export default function EditionReview() {
   const heading = useRef<HTMLHeadingElement>(null);
   const review = session?.review;
   const result = review ? assess(review) : null;
+  const baselineLocked = session?.baselineFrom != null;
+  const importPhase = baselineLocked ? "revision" : capturePhase;
+  const unreadable = initial.raw !== null && initial.session === null && !session;
   function save(next: Session) {
     active.current = next;
     setSession(next);
@@ -139,7 +155,7 @@ export default function EditionReview() {
     }
   }
   function setObservation(v: Viewport, phase: Phase, key: Check | "notes", value: string) {
-    if (!session || !review) return;
+    if (!session || !review || (phase === "baseline" && baselineLocked)) return;
     const pair = review.observations[v],
       old = pair[phase];
     const updated =
@@ -147,7 +163,6 @@ export default function EditionReview() {
         ? { ...old, notes: value }
         : {
             ...old,
-            measured: key === "errors" || key === "overflow" ? null : old.measured,
             results: { ...old.results, [key]: value as Observation },
           };
     save({
@@ -161,10 +176,21 @@ export default function EditionReview() {
   }
   async function importCapture(file: File | undefined, phase: Phase) {
     const job = ++readJob.current;
-    if (!session || !file) return;
+    if (!session || !file || (phase === "baseline" && baselineLocked)) return;
     try {
       if (file.size > 64 * 1024) throw new Error("Choose a Focus capture smaller than 64 KB.");
-      const samples = readCapture(JSON.parse(await file.text()), session.review);
+      // Windows PowerShell can redirect the collector's output as UTF-16.
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const encoding =
+        bytes[0] === 255 && bytes[1] === 254
+          ? "utf-16le"
+          : bytes[0] === 254 && bytes[1] === 255
+            ? "utf-16be"
+            : "utf-8";
+      const samples = readCapture(
+        JSON.parse(new TextDecoder(encoding).decode(bytes)),
+        session.review,
+      );
       if (job !== readJob.current) return;
       if (active.current !== session)
         throw new Error("The review changed while the file was being read. Select it again.");
@@ -189,7 +215,7 @@ export default function EditionReview() {
     setNotice(
       promote
         ? "Recorded the attempt and promoted the revision to the next baseline."
-        : "Recorded the attempt. The original baseline is ready for a repair.",
+        : "Recorded the attempt. The same baseline is ready for a repair.",
     );
     heading.current?.focus();
   }
@@ -203,9 +229,28 @@ export default function EditionReview() {
           Repeat one visitor task at the same phone and desktop widths before and after a change.
           Record what you observe or import measurements from your local preview.
         </p>
-        {(!session || replace) && (
+        {unreadable && (
+          <div>
+            <p role="alert">
+              The saved review could not be read. Download the original saved text before replacing
+              it.
+            </p>
+            <button
+              type="button"
+              onClick={() => download("focus-review-recovery.txt", initial.raw!, "text/plain")}
+            >
+              Download saved text
+            </button>
+            {!replace && (
+              <button type="button" onClick={() => setReplace(true)}>
+                Replace unreadable review
+              </button>
+            )}
+          </div>
+        )}
+        {((!session && !unreadable) || replace) && (
           <>
-            {replace && (
+            {replace && session && (
               <p>
                 Starting a new review replaces this browser’s saved task and attempts. Download the
                 current review first to keep it.
@@ -213,7 +258,12 @@ export default function EditionReview() {
             )}
             <ReviewForm
               start={(task, phone, desktop, recovery) => {
-                save(sessionFor(newReview(task, phone, desktop, recovery)));
+                save(
+                  sessionFor({
+                    ...newReview(task, phone, desktop, recovery),
+                    captureId: crypto.randomUUID(),
+                  }),
+                );
                 setReplace(false);
                 setNotice("Review started.");
                 setCapturePhase("baseline");
@@ -222,7 +272,7 @@ export default function EditionReview() {
             />
             {replace && (
               <button type="button" onClick={() => setReplace(false)}>
-                Keep current review
+                {unreadable ? "Keep saved text" : "Keep current review"}
               </button>
             )}
           </>
@@ -234,8 +284,10 @@ export default function EditionReview() {
               <p>
                 Attempt {session.history.length + 1} ·{" "}
                 {session.baselineFrom
-                  ? "Baseline from attempt " + session.baselineFrom
-                  : "Original baseline"}
+                  ? "Baseline from attempt " + session.baselineFrom + " (read-only)"
+                  : session.editedBaselineFrom
+                    ? "Baseline edited after attempt " + session.editedBaselineFrom
+                    : "Original baseline"}
               </p>
               <strong role="status">{result.verdict}</strong>
               <p>
@@ -257,27 +309,32 @@ export default function EditionReview() {
                 Download capture script
               </button>
               <p>
-                Place the script in your preview project. It uses Node.js and Playwright’s Chromium.
-                Run these commands from that folder, using the address of your running local
-                preview.
+                Place the script in an empty folder and run these commands there with Node.js.
+                Replace the address with your running local preview.
+                {review.captureId
+                  ? " Keep the review ID in the command for both captures. Check that both addresses open the same page."
+                  : " This earlier review uses unlinked captures. Check the task and page before importing."}
               </p>
               <pre>
-                {"npm install --no-save --package-lock=false playwright-core\nnpx playwright-core install chromium\nnode capture-preview.mjs http://localhost:5173 " +
+                {"npm install --no-save --package-lock=false playwright-core@1.65.1\nnpx playwright-core install chromium\nnode capture-preview.mjs http://localhost:5173 " +
                   review.widths.phone +
                   " " +
                   review.widths.desktop +
+                  (review.captureId ? " " + review.captureId : "") +
                   " > focus-capture.json"}
               </pre>
               <label>
                 Apply capture to
                 <select
-                  value={capturePhase}
+                  value={importPhase}
                   onChange={(e) => {
                     readJob.current++;
                     setCapturePhase(e.target.value as Phase);
                   }}
                 >
-                  <option value="baseline">Baseline</option>
+                  <option value="baseline" disabled={baselineLocked}>
+                    Baseline
+                  </option>
                   <option value="revision">Revision</option>
                 </select>
               </label>
@@ -289,7 +346,7 @@ export default function EditionReview() {
                   onChange={(e) => {
                     const file = e.currentTarget.files?.[0];
                     e.currentTarget.value = "";
-                    void importCapture(file, capturePhase);
+                    void importCapture(file, importPhase);
                   }}
                 />
               </label>
@@ -317,6 +374,7 @@ export default function EditionReview() {
                           <select
                             aria-label={[title(v), checks[id][0], title(phase)].join(" ")}
                             value={review.observations[v][phase].results[id]}
+                            disabled={phase === "baseline" && baselineLocked}
                             onChange={(e) => setObservation(v, phase, id, e.target.value)}
                           >
                             <option value="untested">Untested</option>
@@ -337,6 +395,12 @@ export default function EditionReview() {
                           {title(phase)} capture · {snap.measured.scrollWidth}px document /{" "}
                           {snap.measured.viewportWidth}px viewport · {snap.measured.pageErrorCount}{" "}
                           uncaught errors
+                          {captureOverrides(snap).map((override) => (
+                            <span className="review-override" key={override.check}>
+                              {checks[override.check][0]} recorded as {override.manual} by hand
+                              (capture: {override.captured}).
+                            </span>
+                          ))}
                         </p>
                       )}
                       <details>
@@ -346,6 +410,7 @@ export default function EditionReview() {
                           <textarea
                             maxLength={2000}
                             value={snap.notes}
+                            readOnly={phase === "baseline" && baselineLocked}
                             onChange={(e) => setObservation(v, phase, "notes", e.target.value)}
                           />
                         </label>
@@ -370,7 +435,15 @@ export default function EditionReview() {
                         review,
                         result,
                         baselineFrom: session.baselineFrom,
-                        history: session.history.map((a) => ({ ...a, result: assess(a.review) })),
+                        ...(session.editedBaselineFrom && {
+                          editedBaselineFrom: session.editedBaselineFrom,
+                        }),
+                        captureOverrides: exportedOverrides(review),
+                        history: session.history.map((a) => ({
+                          ...a,
+                          result: assess(a.review),
+                          captureOverrides: exportedOverrides(a.review),
+                        })),
                       },
                       null,
                       2,

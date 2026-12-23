@@ -3,7 +3,8 @@
 // Set CHROMIUM_PATH to a local Chrome/Chromium executable when needed.
 import { chromium } from "playwright-core";
 
-const usage = "Usage: node capture-preview.mjs http://localhost:5173 [phone-width] [desktop-width]";
+const usage =
+  "Usage: node capture-preview.mjs http://localhost:5173 [phone-width] [desktop-width] [review-id]";
 const isLoopback = (url) =>
   ["http:", "https:"].includes(url.protocol) &&
   ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
@@ -81,8 +82,10 @@ async function capture(browser, target, width) {
 }
 
 async function main() {
-  const [input, phone, desktop, ...extra] = process.argv.slice(2);
+  const [input, phone, desktop, captureId, ...extra] = process.argv.slice(2);
   if (!input || extra.length) throw new Error(usage);
+  if (captureId !== undefined && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(captureId))
+    throw new Error("Copy the review ID from the capture command in Focus.");
   const target = new URL(input);
   if (
     !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(input) ||
@@ -105,7 +108,8 @@ async function main() {
       desktop: await capture(browser, target, widths.desktop),
     };
     process.stdout.write(
-      JSON.stringify({ format: "focus-preview-v1", widths, measurements }, null, 2) + "\n",
+      JSON.stringify({ format: "focus-preview-v1", captureId, widths, measurements }, null, 2) +
+        "\n",
     );
   } finally {
     await browser.close();

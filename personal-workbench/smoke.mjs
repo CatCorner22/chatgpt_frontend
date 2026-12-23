@@ -49,10 +49,10 @@ try {
     await page.reload();
     await page.getByRole("complementary", { name: "Automatic checks" }).waitFor();
     assert.equal(await page.locator("iframe").count(), 1, "Test frames should be gone");
-    assert.equal(await page.locator(".starter-check li").count(), 2);
+    assert.equal(await page.locator(".starter-check li").count(), 8);
     assert.equal(
       await page.locator(".starter-check li").filter({ hasText: "Task passed" }).count(),
-      2,
+      8,
     );
     await button("Phone").click();
     const preview = page.frameLocator("iframe");
@@ -104,6 +104,13 @@ try {
     const repaired = await page.locator("iframe").getAttribute("srcdoc");
     assert.notEqual(original, repaired);
     assert.ok(!repaired.includes("postMessage"));
+    await button("Landscape").press("Enter");
+    await preview.getByRole("heading", { name: longTitle }).waitFor();
+    assert.deepEqual(
+      await preview.locator("html").evaluate((el) => [innerWidth, innerHeight, el.scrollWidth]),
+      [600, 360, 600],
+    );
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await button("Show original").press("Enter");
     assert.equal(await page.locator("iframe").getAttribute("srcdoc"), original);
     await button("Preview repair").click();
@@ -117,15 +124,35 @@ try {
     const revisedFile = join(scratch, "revised-" + kind + ".html");
     await revision.saveAs(revisedFile);
     assert.equal(await readFile(revisedFile, "utf8"), repaired);
-    await opened.setViewportSize({ width: 320, height: 640 });
     await opened.goto(pathToFileURL(revisedFile).href);
     await opened.getByRole("heading", { name: longTitle }).waitFor();
     const action = kind === "app" ? "form button" : "a[href='#details']";
-    assert.ok(
-      await opened
-        .locator(action)
-        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
-    );
+    for (const [width, height] of [
+      [320, 640],
+      [599, 640],
+      [600, 640],
+      [600, 360],
+      [768, 640],
+      [844, 390],
+      [915, 412],
+      [1024, 600],
+      [1280, 800],
+    ]) {
+      await opened.setViewportSize({ width, height });
+      assert.ok(
+        await opened
+          .locator(action)
+          .evaluate(
+            (el) =>
+              el.getBoundingClientRect().bottom <= innerHeight &&
+              document.documentElement.scrollWidth <= innerWidth &&
+              Math.ceil(document.querySelector("h1").getBoundingClientRect().height) <=
+                innerHeight * 0.35,
+          ),
+        `${kind} repair at ${width} × ${height}`,
+      );
+    }
+    await opened.setViewportSize({ width: 320, height: 640 });
     if (kind === "app") {
       assert.equal(await opened.getByRole("checkbox").count(), 12);
       const input = opened.getByLabel("New item");
@@ -142,6 +169,26 @@ try {
       await opened.getByText(/Find our guide/).waitFor();
       await opened.locator("a[href='#top']").press("Enter");
       assert.equal(await opened.evaluate(() => document.activeElement.id), "top");
+    }
+    // Increased spacing can force extra lines. Scrolling down is fine.
+    await opened.addStyleTag({
+      content: `*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}
+        p{margin-bottom:2em!important}`,
+    });
+    for (const [width, height] of [
+      [320, 640],
+      [544, 360],
+      [600, 360],
+    ]) {
+      await opened.setViewportSize({ width, height });
+      assert.ok(await opened.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await opened.locator(action).scrollIntoViewIfNeeded();
+      assert.ok(
+        await opened.locator(action).evaluate((el) => {
+          const b = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+        }),
+      );
     }
     await opened.close();
     await button("Continue to review").click();

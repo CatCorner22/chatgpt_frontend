@@ -119,9 +119,20 @@ function information(lines: string[]) {
 
 export type Adjustment = {
   formFirst: boolean;
-  phone: boolean;
-  wide: boolean;
+  compact: boolean;
 };
+
+// Use the space beside the introduction on short, wide screens. The heading
+// spans both columns and the document order is also the keyboard order.
+function landscape(app: boolean) {
+  return `@media (min-width:34rem) and (max-height:34rem){
+  main{display:grid;grid-template-columns:minmax(0,1fr) ${app ? "minmax(0,1.3fr)" : "auto"};gap:1rem 1.25rem;align-items:start;max-width:62rem;padding:1rem}
+  h1{grid-column:1/-1;font-size:1.75rem}
+  main>p{margin:0;font-size:1rem;line-height:1.5}
+  section{min-width:0;padding:1rem;margin:0${app ? "" : ";grid-column:1/-1"}}
+  ${app ? "form{margin:.75rem 0}progress{margin:.5rem 0}" : "main>a{justify-self:start}h2{font-size:1.5rem}"}
+}`;
+}
 
 export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment) {
   const title = escapeText(draft.title);
@@ -129,8 +140,8 @@ export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment
   const lines = draft.entries.split("\n").filter((line) => line.trim());
   const app = kind === "app";
   const size = app ? "clamp(2rem,7vw,3.25rem)" : "clamp(2.65rem,9vw,5.5rem)";
-  const compact = (limit: string) =>
-    `h1{font-size:min(${size},${limit})}main>p{font-size:1rem;line-height:1.5}`;
+  // A single fluid scale avoids the previous one-pixel jump at 600px.
+  const heading = adjustment?.compact ? "clamp(1.75rem,1.25rem + 2.5vw,2.75rem)" : size;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -143,12 +154,10 @@ body{margin:0;background:${tint};color:#182f37;font:1rem/1.55 system-ui,sans-ser
 main{max-width:${app ? "43rem" : "56rem"};margin:auto;padding:clamp(1rem,5vw,3rem)}
 h1,h2,p,ul{margin:0}
 h1,h2{color:${accent};line-height:1.06;letter-spacing:-.035em}
-h1{font:${app ? "700" : "500"} ${size}/${app ? "1.1 system-ui" : ".98 Georgia,serif"}}
+h1{font:${app ? "700" : "500"} ${heading}/${app ? "1.1 system-ui" : ".98 Georgia,serif"}}
 h2{font:500 2rem Georgia,serif}
 p{margin:.85rem 0;max-width:58ch}
-main>p{font-size:1.15rem}
-${adjustment?.phone ? `@media (width < 600px){${compact("1.75rem")}}` : ""}
-${adjustment?.wide ? `@media (width >= 600px){${compact("2.75rem")}}` : ""}
+main>p{${adjustment?.compact ? "font-size:1rem;line-height:1.5" : "font-size:1.15rem"}}
 section{background:white;box-shadow:0 10px 30px #193e4a0b;border-radius:1.1rem;padding:clamp(1rem,4vw,2rem);margin:1.3rem 0}
 :focus-visible{outline:3px solid #994400;outline-offset:4px}
 a,button{display:inline-flex;align-items:center;font:inherit;font-weight:650;color:white;background:${accent};padding:.65rem 1rem;border:0;border-radius:.5rem;min-height:44px;cursor:pointer;text-decoration:none}
@@ -167,6 +176,7 @@ progress{width:100%;display:block;margin:.75rem 0}
 form{margin:1.5rem 0 .75rem}
 .row{display:flex;gap:.6rem;margin-top:.4rem;flex-wrap:wrap}
 input[type=text]{min-width:0;flex:1 1 8rem;border:1px solid #70898b;border-radius:.5rem;font:inherit;min-height:44px;padding:.5rem}
+${landscape(app)}
 </style>
 </head>
 <body><main id="top" tabindex="-1">

@@ -1,8 +1,14 @@
 import { buildStarter, type Adjustment, type Kind, type Starter } from "./starter";
 import probe from "./starter-probe.js?raw";
 
-const sizes = [
+export const sizes = [
   { width: 320, height: 640 },
+  { width: 599, height: 640 },
+  { width: 600, height: 640 },
+  { width: 600, height: 360 },
+  { width: 768, height: 640 },
+  { width: 844, height: 390 },
+  { width: 1024, height: 600 },
   { width: 1280, height: 800 },
 ];
 type Size = (typeof sizes)[number];
@@ -113,23 +119,16 @@ export async function checkStarter(
   if (original.some((r) => !r.taskPassed || r.overflow) || original.every(fits))
     return { original };
   const formFirst = kind === "app" && original.some((r) => r.actionBottom > r.height);
-  const compact = (r: Reading) => r.titleHeight > r.height * 0.35 || (!formFirst && !fits(r));
-  const adjustment = {
-    formFirst,
-    phone: original.some((r) => r.width < 600 && compact(r)),
-    wide: original.some((r) => r.width >= 600 && compact(r)),
-  };
+  const compact = !formFirst || original.some((r) => r.titleHeight > r.height * 0.35);
   // Prefer moving the field alone. Only reduce type if the measured result
   // still puts the button or the start of the list out of reach.
-  for (let pass = 0; pass < 2; pass++) {
+  for (const reduceType of compact ? [true] : [false, true]) {
+    const adjustment = { formFirst, compact: reduceType };
     const html = buildStarter(kind, draft, adjustment);
     const readings = await sample(html);
     if (safeToOffer(original, readings))
       return { original, repair: { adjustment, html, readings } };
-    if (!formFirst || readings.some((r) => !r.taskPassed || r.overflow)) break;
-    const missed = readings.filter((r) => !fits(r) || r.entryTop + 32 > r.height);
-    if (!missed.some((r) => (r.width < 600 ? !adjustment.phone : !adjustment.wide))) break;
-    for (const r of missed) adjustment[r.width < 600 ? "phone" : "wide"] = true;
+    if (readings.some((r) => !r.taskPassed || r.overflow)) break;
   }
   return { original };
 }

@@ -80,7 +80,9 @@ try {
       } else {
         await target.getByText("See details", { exact: false }).press("Enter");
         assert.ok(await target.locator("#details").evaluate((el) => el === document.activeElement));
-        await target.getByText("Where to start").press("Enter");
+        const summary = target.getByText("Where to start");
+        assert.equal(await summary.evaluate((el) => getComputedStyle(el).display), "list-item");
+        await summary.press("Enter");
         await target.getByText(/Find our guide/).waitFor();
       }
       assert.ok(await target.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
@@ -104,6 +106,10 @@ try {
     await button("Show original").press("Enter");
     assert.equal(await page.locator("iframe").getAttribute("srcdoc"), original);
     await button("Preview repair").click();
+    await button("Continue to review").click();
+    await button("Back to preview").click();
+    await button("Show original").waitFor();
+    assert.equal(await page.locator("iframe").getAttribute("srcdoc"), repaired);
     const next = page.waitForEvent("download");
     await button("Download HTML").click();
     const revision = await next;
@@ -161,6 +167,50 @@ try {
   await page.getByLabel("Task to repeat").fill("Join the local Field Notes list");
   await page.getByRole("button", { name: "Start review" }).click();
   await page.getByRole("heading", { name: "Join the local Field Notes list" }).waitFor();
+  await button("Start a different task").press("Enter");
+  assert.ok(
+    await page.getByLabel("Task to repeat").evaluate((el) => el === document.activeElement),
+  );
+  await button("Keep current review").press("Enter");
+  assert.ok(await button("Start a different task").evaluate((el) => el === document.activeElement));
+  await button("First untested check").click();
+  const manual = page.getByLabel("Phone Keyboard completion Baseline");
+  assert.ok(await manual.evaluate((el) => el === document.activeElement));
+  await manual.selectOption("pass");
+  await page.getByText("Measure a local preview", { exact: true }).click();
+  const captureId = (await page.locator(".capture-tools pre").innerText()).match(
+    /375 1280 ([0-9a-f-]{36}) baseline 1 /,
+  )?.[1];
+  assert.ok(captureId);
+  const reading = (width) => ({ viewportWidth: width, scrollWidth: width, pageErrorCount: 0 });
+  const file = {
+    name: "example.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: "focus-preview-v2",
+        captureId,
+        phase: "baseline",
+        attempt: 1,
+        widths: { phone: 375, desktop: 1280 },
+        measurements: { phone: reading(375), desktop: reading(1280) },
+      }),
+    ),
+  };
+  const capture = page.getByLabel("Import capture JSON");
+  await capture.setInputFiles(file);
+  await button("Keep current checks").click();
+  assert.equal(await manual.inputValue(), "pass");
+  await capture.setInputFiles(file);
+  await button("Replace checks").click();
+  assert.equal(await manual.inputValue(), "untested");
+  await page.getByLabel("Apply capture to").selectOption("revision");
+  await capture.setInputFiles(file);
+  await page.getByText(/another phase or attempt/).waitFor();
+  assert.equal(
+    await page.getByLabel("Phone Horizontal overflow Revision").inputValue(),
+    "untested",
+  );
   await button("Back to source and proposal").click();
 
   async function download(button) {

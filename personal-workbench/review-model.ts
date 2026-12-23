@@ -173,18 +173,33 @@ export function isReview(value: unknown): value is Review {
     });
   });
 }
-export function readCapture(input: unknown, review: Review): Record<Viewport, Measurements> {
-  if (
-    !object(input) ||
-    input["format"] !== "focus-preview-v1" ||
-    !object(input["widths"]) ||
-    !object(input["measurements"])
-  )
+// Keep v1 decoding for archived evidence. Interactive imports always specify
+// the exact phase and attempt and require a v2 collector result.
+export function readCapture(
+  input: unknown,
+  review: Review,
+  expected?: { phase: Phase; attempt: number },
+): Record<Viewport, Measurements> {
+  if (!object(input) || !object(input["widths"]) || !object(input["measurements"]))
     throw new Error("Choose a JSON file produced by the Focus preview capture.");
   if (input["captureId"] !== review.captureId)
     throw new Error(
       "This capture does not match the current review. Run the command shown for this task.",
     );
+  if (input["format"] !== (expected ? "focus-preview-v2" : "focus-preview-v1")) {
+    throw new Error(
+      "Download the current capture script and run the command shown for this attempt.",
+    );
+  }
+  if (expected && (input["phase"] !== expected.phase || input["attempt"] !== expected.attempt)) {
+    throw new Error(
+      "This file is for another phase or attempt. Run the " +
+        expected.phase +
+        " command for attempt " +
+        expected.attempt +
+        ".",
+    );
+  }
   const { widths, measurements } = input;
   const parsed = {} as Record<Viewport, Measurements>;
   for (const viewport of viewports) {
@@ -207,6 +222,7 @@ export function applyCapture(
   review: Review,
   phase: Phase,
   samples: Record<Viewport, Measurements>,
+  resetChecks = false,
 ): Review {
   const observations = { ...review.observations };
   for (const v of viewports) {
@@ -218,7 +234,9 @@ export function applyCapture(
         ...previous,
         measured,
         results: {
-          ...previous.results,
+          ...(resetChecks
+            ? ({ keyboard: "untested", names: "untested", recovery: "untested" } as const)
+            : previous.results),
           ...capturedResults(measured),
         },
       },

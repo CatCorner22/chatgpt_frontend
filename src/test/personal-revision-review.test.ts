@@ -24,6 +24,52 @@ function completed() {
   return review;
 }
 describe("personal revision review", () => {
+  it("binds interactive imports to one task, phase, and attempt even when the widths match", () => {
+    const review = { ...completed(), captureId: "6358fc37-9a57-4f42-af54-302fe6f95abc" };
+    const sample = (width: number) => ({
+      scrollWidth: width,
+      viewportWidth: width,
+      pageErrorCount: 0,
+    });
+    const record = {
+      format: "focus-preview-v2",
+      captureId: review.captureId,
+      phase: "baseline",
+      attempt: 1,
+      widths: review.widths,
+      measurements: { phone: sample(375), desktop: sample(1280) },
+    };
+    const expected = { phase: "baseline" as const, attempt: 1 };
+    expect(readCapture(record, review, expected)).toEqual(record.measurements);
+    for (const change of [
+      { phase: "revision" },
+      { attempt: 2 },
+      { attempt: "1" },
+      { captureId: undefined },
+      { format: "focus-preview-v1" },
+    ]) {
+      expect(() => readCapture({ ...record, ...change }, review, expected)).toThrow();
+    }
+  });
+  it("keeps notes but requires fresh manual evidence after a replacement", () => {
+    const review = completed();
+    review.observations.phone.revision.notes = "Use tab to navigate";
+    const sample = (width: number) => ({
+      scrollWidth: width,
+      viewportWidth: width,
+      pageErrorCount: 0,
+    });
+    const next = applyCapture(
+      review,
+      "revision",
+      { phone: sample(375), desktop: sample(1280) },
+      true,
+    );
+    expect(next.observations.phone.revision.notes).toBe("Use tab to navigate");
+    expect(assess(next)).toMatchObject({ incomplete: 6, verdict: "Review incomplete" });
+    expect(assess(review).incomplete).toBe(0);
+    expect(next.observations.phone.baseline).toEqual(review.observations.phone.baseline);
+  });
   it("keeps an unobserved task incomplete, including optional non-form tasks", () => {
     const review = newReview("Read the itinerary", 375, 1280, false);
     expect(assess(review)).toMatchObject({ verdict: "Review incomplete", pairs: 8, incomplete: 8 });

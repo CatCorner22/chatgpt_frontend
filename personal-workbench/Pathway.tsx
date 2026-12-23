@@ -168,27 +168,36 @@ export function StarterEditor({
 function CheckResults({
   kind,
   report,
-  revised,
+  selectedRepair,
   toggle,
   retry,
 }: {
   kind: Kind;
   report: Report | "failed" | null;
-  revised: boolean;
+  selectedRepair: string | null;
   toggle: () => void;
   retry: () => void;
 }) {
+  const revised = selectedRepair !== null;
   if (!report)
     return (
       <div className="starter-check" role="status">
-        <ScanEye aria-hidden size={20} /> Trying your {kind} on a phone and desktop…
+        <ScanEye aria-hidden size={20} />
+        {revised
+          ? "Rechecking your selected repair before preview and download."
+          : `Trying your ${kind} on a phone and desktop…`}
       </div>
     );
-  if (report === "failed")
+  if (report === "failed" || (revised && selectedRepair !== report.repair?.html))
     return (
       <div className="starter-check attention">
-        <span role="status">The browser check stopped. Your original is still available.</span>
+        <span role="status">
+          {revised
+            ? "The browser could not verify the repair you selected. Try again or choose the original."
+            : "The browser check stopped. Your original is still available."}
+        </span>
         <button onClick={retry}>Try again</button>
+        {revised && <button onClick={toggle}>Use original</button>}
       </div>
     );
   const { original, repair } = report;
@@ -284,16 +293,19 @@ function CheckResults({
 export function StarterPreview({
   kind,
   draft,
+  selectedRepair,
+  selectRepair,
   go,
 }: {
   kind: Kind;
   draft: Starter;
+  selectedRepair: string | null;
+  selectRepair: (html: string | null) => void;
   go: (stop: Stop) => void;
 }) {
   const [phone, setPhone] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [report, setReport] = useState<Report | "failed" | null>(null);
-  const [revised, setRevised] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     checkStarter(kind, draft, controller.signal).then(
@@ -306,8 +318,13 @@ export function StarterPreview({
     );
     return () => controller.abort();
   }, [kind, draft, attempt]);
+  const verifiedRepair = report && report !== "failed" ? report.repair?.html : undefined;
   const html =
-    (revised && report && report !== "failed" && report.repair?.html) || buildStarter(kind, draft);
+    selectedRepair === null
+      ? buildStarter(kind, draft)
+      : selectedRepair === verifiedRepair
+        ? verifiedRepair
+        : undefined;
   return (
     <section className="starter-preview edition-card">
       <h2>Try your {kind}</h2>
@@ -319,8 +336,8 @@ export function StarterPreview({
       <CheckResults
         report={report}
         kind={kind}
-        revised={revised}
-        toggle={() => setRevised(!revised)}
+        selectedRepair={selectedRepair}
+        toggle={() => selectRepair(selectedRepair === null ? (verifiedRepair ?? null) : null)}
         retry={() => {
           setReport(null);
           setAttempt(attempt + 1);
@@ -339,22 +356,26 @@ export function StarterPreview({
         <button
           type="button"
           className="review-primary"
-          onClick={() =>
-            downloadBlob(
-              new Blob([html], { type: "text/html;charset=utf-8" }),
-              "focus-" + kind + ".html",
-            )
-          }
+          disabled={!html}
+          onClick={() => {
+            if (html)
+              downloadBlob(
+                new Blob([html], { type: "text/html;charset=utf-8" }),
+                "focus-" + kind + ".html",
+              );
+          }}
         >
           Download HTML
         </button>
       </div>
-      <iframe
-        title={choices[kind].label + " preview"}
-        sandbox="allow-scripts allow-forms"
-        srcDoc={html}
-        className={phone ? "phone" : ""}
-      />
+      {html && (
+        <iframe
+          title={choices[kind].label + " preview"}
+          sandbox="allow-scripts allow-forms"
+          srcDoc={html}
+          className={phone ? "phone" : ""}
+        />
+      )}
       <button className="review-primary" type="button" onClick={() => go("review")}>
         Continue to review
       </button>

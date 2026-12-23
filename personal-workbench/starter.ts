@@ -103,10 +103,14 @@ if (location.href === "about:srcdoc") {
 }`;
 
 function information(lines: string[]) {
-  const sections = lines.map((line, i) => {
+  let first = true;
+  const sections = lines.map((line) => {
     const divider = line.indexOf("|");
-    if (divider < 1 || !line.slice(divider + 1).trim()) return `<p>${escapeText(line)}</p>`;
-    return `<details ${i === 0 ? "open" : ""}><summary>${escapeText(line.slice(0, divider))}</summary><p>${escapeText(line.slice(divider + 1))}</p></details>`;
+    if (divider < 1 || !line.slice(0, divider).trim() || !line.slice(divider + 1).trim())
+      return `<p>${escapeText(line)}</p>`;
+    const open = first ? " open" : "";
+    first = false;
+    return `<details${open}><summary>${escapeText(line.slice(0, divider))}</summary><p>${escapeText(line.slice(divider + 1))}</p></details>`;
   });
   return `<a href="#details">See details ↓</a>
     <section id="details" tabindex="-1"><h2>Details</h2>${sections.join("\n")}</section>
@@ -150,7 +154,9 @@ section{background:white;box-shadow:0 10px 30px #193e4a0b;border-radius:1.1rem;p
 a,button{display:inline-flex;align-items:center;font:inherit;font-weight:650;color:white;background:${accent};padding:.65rem 1rem;border:0;border-radius:.5rem;min-height:44px;cursor:pointer;text-decoration:none}
 a:last-child{color:${accent};background:none;padding-left:0;text-decoration:underline}
 summary,label,output{font-weight:600;cursor:pointer}
-summary,li label{display:block;border-bottom:1px solid #dce4e5;padding:.9rem 0}
+summary,li label{border-bottom:1px solid #dce4e5;padding:.9rem 0}
+summary{display:list-item}
+details[open] summary{color:${accent}}
 summary::marker{color:${accent}}
 ul{list-style:none;padding:0}
 li label{display:flex;gap:.9rem;align-items:center}

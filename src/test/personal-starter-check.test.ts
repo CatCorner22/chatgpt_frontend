@@ -24,6 +24,16 @@ const before: Reading[] = [
 ];
 const after = before.map((r) => ({ ...r, actionBottom: 320, entryTop: 370 }));
 describe("local starter checks", () => {
+  it("keeps headings nonempty and opens the first real disclosure after plain text", () => {
+    const html = buildStarter("website", {
+      ...examples.website,
+      entries: "Intro\n  | Plain line\nWhen | Friday\nWhere | Town square",
+    });
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    expect(doc.querySelectorAll("details")).toHaveLength(2);
+    expect(doc.querySelector("details[open] summary")?.textContent).toBe("When");
+    expect(doc.querySelectorAll("details[open]")).toHaveLength(1);
+  });
   afterEach(() => {
     vi.useRealTimers();
   });

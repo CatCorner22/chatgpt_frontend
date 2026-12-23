@@ -3,7 +3,34 @@
   const session = document.currentScript.dataset.trial;
   const signal = (step) => parent.postMessage({ session, step }, "*");
   const form = document.querySelector("form");
-  if (form) {
+  const search = document.querySelector("#find");
+  if (search) {
+    const empty = document.querySelector("#empty");
+    const rows = [...document.querySelectorAll("#results li")];
+    let tried = false;
+    search.addEventListener("input", (event) => {
+      if (
+        event.isTrusted &&
+        search.value.trim() &&
+        !empty.hidden &&
+        rows.every((row) => row.hidden)
+      ) {
+        tried = true;
+        signal(1);
+      }
+    });
+    document.querySelector("#reset").addEventListener("click", (event) => {
+      if (
+        event.isTrusted &&
+        tried &&
+        !search.value &&
+        empty.hidden &&
+        rows.every((row) => !row.hidden) &&
+        document.activeElement === search
+      )
+        signal(2);
+    });
+  } else if (form) {
     const list = document.querySelector("ul");
     const planned = list.children.length;
     // Installed after the starter's submit handler. Only count a real insertion.

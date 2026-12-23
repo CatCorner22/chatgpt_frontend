@@ -1,4 +1,4 @@
-import type { Design, Kind } from "./starter";
+import { primaryAction, type Design, type Kind } from "./starter";
 import { fits, type Reading, type Report } from "./starter-check";
 
 export type Check = Report | "failed" | null;
@@ -19,6 +19,7 @@ export function blankPreferences(): Preferences {
 }
 
 export const actions = {
+  directory: ["Try a search with no matches", "Use Clear filters", "All entries restored"],
   app: ["Add an item", "Check the new item", "New item checked"],
   website: ["Go to Details", "Use Back to top", "Returned from Details"],
 } as const;
@@ -49,8 +50,10 @@ function describe(kind: Kind, row: Reading) {
   if (!row.taskPassed) issues.push("Task failed");
   if (row.overflow) issues.push(`${row.overflow} px sideways scroll`);
   if (row.actionBottom > row.height) {
-    const action = kind === "app" ? "Add" : "See details";
-    issues.push(`Scroll ${row.actionBottom - row.height} px for the full ${action} button`);
+    const action = primaryAction[kind];
+    issues.push(
+      `Scroll ${row.actionBottom - row.height} px for the full ${action} ${kind === "directory" ? "field" : "button"}`,
+    );
   }
   if (row.titleHeight > row.height * 0.35) {
     issues.push(`Heading uses ${Math.ceil((100 * row.titleHeight) / row.height)}% of height`);
@@ -74,13 +77,13 @@ export function compareScreens(kind: Kind, a: Check, b: Check) {
 }
 
 export function comparisonText(kind: Kind, trials: [Trial, Trial], answers: Preferences) {
-  const label = kind === "app" ? "Checklist" : "Website";
+  const label = kind === "directory" ? "Directory" : kind === "app" ? "Checklist" : "Website";
   const [a, b] = trials;
   const screens = compareScreens(kind, a.report, b.report);
   return [
     `Focus design comparison — ${label}`,
     "Both previews use the same plan and original layout, without repairs.",
-    "Each automatic check covers one scripted task. First screen counts use Focus’s heading and button targets.",
+    "Each automatic check covers one scripted task. First screen counts use Focus’s heading and action targets.",
     "",
     ...trials.flatMap(({ design, report, progress }) => [
       design,

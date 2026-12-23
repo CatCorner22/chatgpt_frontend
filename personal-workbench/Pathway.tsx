@@ -2,9 +2,19 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, CircleCheck, ScanEye, CircleAlert, PanelsTopLeft } from "lucide-react";
 import { fits, type Report } from "./starter-check";
 import { DesignComparison } from "./DesignComparison";
+import { DirectoryImport } from "./DirectoryImport";
+import { entryLimit } from "./directory-import";
 import { useStarterReport } from "./use-starter-report";
 import { downloadBlob } from "@/lib/download-blob";
-import { buildStarter, colors, designOf, validStarter, type Starter, type Kind } from "./starter";
+import {
+  buildStarter,
+  colors,
+  designOf,
+  validStarter,
+  primaryAction,
+  type Starter,
+  type Kind,
+} from "./starter";
 
 import { choices, saveStarter, stops, type Walk, type Stop, type Project } from "./walk";
 export function ProjectChoice({ choose }: { choose: (project: Project) => void }) {
@@ -83,6 +93,7 @@ export function StarterEditor({
   preview: () => void;
 }) {
   const app = kind === "app";
+  const directory = kind === "directory";
   const [error, setError] = useState("");
   const [storageIssue, setStorageIssue] = useState(false);
   function update(patch: Partial<Starter>) {
@@ -93,7 +104,9 @@ export function StarterEditor({
   }
   return (
     <section className="starter-plan edition-card">
-      <h2>{app ? "Plan your checklist" : "Plan your website"}</h2>
+      <h2>
+        {directory ? "Plan your directory" : app ? "Plan your checklist" : "Plan your website"}
+      </h2>
       <p>
         Replace the example with your own words.{" "}
         {storageIssue ? "Download a copy before reloading." : "Your edits stay in this tab."}
@@ -109,7 +122,7 @@ export function StarterEditor({
         }}
       >
         <label>
-          {app ? "App name" : "Website name"}
+          {directory ? "Directory name" : app ? "App name" : "Website name"}
           <input
             required
             maxLength={100}
@@ -128,20 +141,25 @@ export function StarterEditor({
           />
         </label>
         <label>
-          {app ? "Checklist items" : "Page details"}
+          {directory ? "Directory entries" : app ? "Checklist items" : "Page details"}
           <small>
-            {app
-              ? "Enter one item per line."
-              : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
+            {directory
+              ? "Enter one entry per line. Use Name | Category | Details or just a name."
+              : app
+                ? "Enter one item per line."
+                : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
           </small>
           <textarea
             rows={6}
             required
-            maxLength={4000}
+            maxLength={entryLimit}
             value={draft.entries}
             onChange={(e) => update({ entries: e.target.value })}
           />
         </label>
+        {directory && (
+          <DirectoryImport entries={draft.entries} update={(entries) => update({ entries })} />
+        )}
         <label>
           Color palette
           <select
@@ -155,7 +173,7 @@ export function StarterEditor({
         </label>
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="review-primary">
-          Preview {app ? "app" : "website"}
+          Preview {kind}
         </button>
       </form>
     </section>
@@ -204,7 +222,7 @@ function CheckResults({
     original.find((r) => !fits(r));
   const clean = !problem;
   const Icon = clean || revised ? CircleCheck : repair ? ScanEye : CircleAlert;
-  const action = kind === "app" ? "Add" : "See details";
+  const action = primaryAction[kind];
   const change =
     repair &&
     [
@@ -237,7 +255,7 @@ function CheckResults({
               : problem.overflow
                 ? "the page scrolls sideways."
                 : problem.actionBottom > problem.height
-                  ? `the original needs ${problem.actionBottom - problem.height} px of scrolling to show the full “${action}” button.`
+                  ? `the original needs ${problem.actionBottom - problem.height} px of scrolling to show the full “${action}” ${kind === "directory" ? "field" : "button"}.`
                   : "the original heading uses more than 35% of the screen height."}
           </p>
         )}
@@ -246,9 +264,11 @@ function CheckResults({
         <details>
           <summary>What Focus tested</summary>
           <p>
-            {kind === "app"
-              ? "Reject a blank item, add a new one, check it off, and verify progress."
-              : "Follow See details, open and close a section if present, and return to the top."}{" "}
+            {kind === "directory"
+              ? "Search the list, filter a category, change the order, and clear an empty search."
+              : kind === "app"
+                ? "Reject a blank item, add a new one, check it off, and verify progress."
+                : "Follow See details, open and close a section if present, and return to the top."}{" "}
             These tests run on separate copies in this browser.
           </p>
           <p>
@@ -383,9 +403,11 @@ export function StarterPreview({
           </p>
         )}
         <p>
-          {kind === "app"
-            ? "Add an item, then check it off. Your download starts with the list from your plan."
-            : "Follow the link to Details and try the sections. The download contains this page."}
+          {kind === "directory"
+            ? "Search by name, narrow the list by category, and try changing the order. Your download opens with every entry."
+            : kind === "app"
+              ? "Add an item, then check it off. Your download starts with the list from your plan."
+              : "Follow the link to Details and try the sections. The download contains this page."}
         </p>
         <CheckResults
           report={report}
@@ -434,7 +456,7 @@ export function StarterPreview({
         {html && (
           <div className="preview-window">
             <iframe
-              title={choices[kind].label + " preview"}
+              title={kind === "directory" ? "Directory preview" : choices[kind].label + " preview"}
               sandbox="allow-scripts allow-forms"
               srcDoc={html}
               className={view}

@@ -121,9 +121,11 @@ function Pair({ kind, draft, current, alternative, close }: SharedProps & { alte
     <div className="design-pair" data-show={show} data-size={size}>
       <div className="compare-task">
         <p>
-          {kind === "app"
-            ? "Add an item in each design, then check off the new item."
-            : "In each design, follow See details and then use Back to top."}
+          {kind === "directory"
+            ? "Search for something absent in each design, then use Clear filters to restore the list."
+            : kind === "app"
+              ? "Add an item in each design, then check off the new item."
+              : "In each design, follow See details and then use Back to top."}
         </p>
         <div role="group" aria-label="Comparison size" className="trial-sizes">
           {(["auto", "phone", "landscape"] as const).map((mode, i) => (
@@ -175,8 +177,9 @@ function Pair({ kind, draft, current, alternative, close }: SharedProps & { alte
         </summary>
         <p>
           Task counts successful automatic trials across eight screen sizes. First screen counts
-          where the heading takes up at most 35% of the height and the full button is visible.
-          Scrolling down may suit your design.
+          where the heading takes up at most 35% of the height and the full{" "}
+          {kind === "directory" ? "search field" : "button"} is visible. Scrolling down may suit
+          your design.
         </p>
         {measurements.length > 0 && (
           <table aria-label="Side-by-side screen results">

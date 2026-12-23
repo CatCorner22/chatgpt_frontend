@@ -769,7 +769,104 @@ footer.wrap {
   max-width: 52rem;
   margin-inline: auto;
 }
+.app-options,
+.app-options > div {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.app-options {
+  margin: 0 0 1.1rem;
+  justify-content: space-between;
+  color: #355862;
+}
+.app-options > div {
+  gap: 0.3rem;
+  padding: 0.3rem;
+  border: 1px solid #c2d8db;
+  border-radius: 0.9rem;
+  background: white;
+}
+.app-options button {
+  flex: auto;
+  padding: 0.55rem 0.9rem;
+  font-weight: 600;
+  min-height: 44px;
+  border: 0;
+  background: white;
+  border-radius: 0.65rem;
+  color: #14545c;
+}
+.app-options button:hover {
+  background: #edf7f8;
+}
+.app-options button[aria-pressed="true"] {
+  background: #14545c;
+  color: white;
+}
+.directory-import {
+  padding: 0.3rem 1rem;
+  margin: 0.15rem 0;
+  min-width: 0;
+  border-radius: 0.75rem;
+  border: 1px solid #cee1e2;
+  background: #f3f9fa;
+  color: #15474d;
+}
+.directory-import p {
+  margin: 0.55rem 0;
+  font-size: 0.94rem;
+}
+.directory-import .preview-tools {
+  margin: 0.85rem 0;
+}
+.paste-preview {
+  max-height: 15rem;
+  overflow: auto;
+  margin: 0.5rem 0;
+  border-radius: 0.5rem;
+  background: white;
+}
+.paste-preview table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.paste-preview td,
+.paste-preview th {
+  vertical-align: top;
+  text-align: start;
+  padding: 0.6rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #d8e6e7;
+}
+.paste-preview thead th {
+  background: #dceef0;
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 500px) {
+  .app-options > div {
+    width: 100%;
+  }
+  .directory-import {
+    padding: 0.25rem 0.55rem;
+  }
+  .paste-preview td,
+  .paste-preview th {
+    padding: 0.4rem 0.2rem;
+  }
+}
+@media (forced-colors: active) {
+  .app-options button[aria-pressed="true"] {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+}
 .starter-plan form {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0.4rem;
 }

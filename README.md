@@ -6,7 +6,7 @@
 
 # Focus
 
-[Focus Personal Workbench](personal-workbench/README.md) builds an offline app for trying a reversible React/Vite change, consulting the tenth-edition guide, and comparing a local preview before and after a revision.
+[Focus Personal Workbench](personal-workbench/README.md) builds a personal, offline tool. Create a checklist, a searchable directory, or a website, compare designs, and download the chosen HTML file. You can also try a reversible React/Vite change, consult the tenth-edition guide, and compare a local preview before and after a revision.
 
 A design studio for finding a visual direction, making it your own, and checking the result. This version builds on the supplied Focus project and includes an independent North Star kit.
 

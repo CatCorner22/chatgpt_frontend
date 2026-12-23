@@ -12,7 +12,16 @@ import {
 import { downloadBlob } from "@/lib/download-blob";
 import EditionReview from "./EditionReview";
 import { Pathway, ProjectChoice, StarterEditor, StarterPreview } from "./Pathway";
-import { readWalk, saveWalk, loadStarter, type Stop, type Project } from "./walk";
+import {
+  readWalk,
+  saveWalk,
+  loadStarter,
+  loadAppKind,
+  saveAppKind,
+  type AppKind,
+  type Stop,
+  type Project,
+} from "./walk";
 import { validStarter, type Kind } from "./starter";
 import reverie from "../public/brand/reverie-map-guide.webp?inline";
 import "./style.css";
@@ -149,12 +158,16 @@ function readTrialPlan(): typeof initialPlan | null {
 
 export function Workbench() {
   const [walk, setWalk] = useState(readWalk);
+  const [appKind, setAppKind] = useState(loadAppKind);
+  const [kindUnsaved, setKindUnsaved] = useState(false);
   const [starters, setStarters] = useState(() => ({
     app: loadStarter("app"),
+    directory: loadStarter("directory"),
     website: loadStarter("website"),
   }));
   const [selectedRepairs, setSelectedRepairs] = useState<Record<Kind, string | null>>({
     app: null,
+    directory: null,
     website: null,
   });
   function changeStarter(kind: Kind, value: (typeof starters)[Kind]) {
@@ -162,7 +175,11 @@ export function Workbench() {
     setSelectedRepairs((all) => ({ ...all, [kind]: null }));
   }
   const { project, stop } = walk;
-  const kind = project === "app" || project === "website" ? project : null;
+  const kind = project === "app" ? appKind : project === "website" ? "website" : null;
+  function chooseApp(next: AppKind) {
+    setAppKind(next);
+    setKindUnsaved(!saveAppKind(next));
+  }
   const [savedPlan] = useState(readTrialPlan);
   const [planAccepted, setPlanAccepted] = useState(!!savedPlan);
   const [config, setConfig] = useState(savedPlan ?? initialPlan);
@@ -274,6 +291,31 @@ export function Workbench() {
           <img src={reverie} alt="Reverie reading her map." />
         </section>
         {currentStop === "choose" && <ProjectChoice choose={(choice) => go("plan", choice)} />}
+        {project === "app" && currentStop === "plan" && (
+          <div className="app-options">
+            <div role="group" aria-label="App type">
+              <button
+                type="button"
+                aria-pressed={appKind === "app"}
+                onClick={() => chooseApp("app")}
+              >
+                Checklist
+              </button>
+              <button
+                type="button"
+                aria-pressed={appKind === "directory"}
+                onClick={() => chooseApp("directory")}
+              >
+                Searchable directory
+              </button>
+            </div>
+            <span role="status">
+              {kindUnsaved
+                ? "Your browser couldn't remember the app type."
+                : "Each app has its own draft."}
+            </span>
+          </div>
+        )}
         {kind && currentStop === "plan" && (
           <StarterEditor
             key={kind}

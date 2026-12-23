@@ -6,7 +6,10 @@ From the repository root, use Node.js 24 and run `npm ci` followed by `npm run b
 
 The Garden Path shows your current step. Select a step to go back or choose **Project** to switch paths. The tab remembers your place and new-project drafts through refresh when session storage is available. Reopen source files and confirm the edit plan again after a refresh.
 
-- **New app** opens a checklist builder. Name the app, enter one item per line, and try adding and checking off an item. The exported app starts with the planned list on each load.
+- **New app** offers a checklist or a searchable directory. They keep separate drafts in this tab. Each download starts with your planned list on every load.
+  - For a checklist, enter one item per line. Try adding and checking off an item in the preview.
+  - For a directory, enter one name per line or use `Name | Category | Details`. Open **Paste spreadsheet rows** to preview two or three columns from a spreadsheet or CSV. An optional header uses Name, Category, and Details. Quote commas in CSV values. Each entry needs to fit on one line. Append or replace up to 4,000 characters, then undo the last import before editing the entries or leaving the plan.
+  - The directory searches all three fields. Try a category, sort the results, then type a search with no matches. **Clear filters** restores the full list in its original order and returns to the search field. Focus checks those actions at eight sizes. Comparison copies let you try recovering from an empty search.
 - **New website** creates a one-page site. Enter one detail per line. A vertical bar between a topic and its answer creates a disclosure.
 - **Edit existing app or website** opens a trial plan and the React/Vite source workflow. Other frameworks have a developer handoff.
 

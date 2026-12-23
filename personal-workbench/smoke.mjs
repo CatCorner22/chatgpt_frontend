@@ -8,6 +8,7 @@ import JSZip from "jszip";
 import { chromium } from "playwright-core";
 import { checkDownloadedTask } from "./keyboard-smoke.mjs";
 import { checkDesigns } from "./design-smoke.mjs";
+import { checkDirectory } from "./directory-smoke.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const url = pathToFileURL(
@@ -322,7 +323,8 @@ try {
   assert.deepEqual(errors, []);
   await checkDownloadedTask(browser, root, url);
   await checkDesigns(browser, url);
-  console.log("Both starters passed local tasks, repair, restoration, and download checks.");
+  await checkDirectory(browser, url);
+  console.log("Starter tasks, repair, restoration, and download checks passed.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {
   await browser.close();

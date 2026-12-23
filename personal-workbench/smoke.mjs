@@ -46,6 +46,13 @@ try {
     await button("Preview " + kind).click();
     await step("Preview");
     await page.reload();
+    await page.getByRole("complementary", { name: "Automatic checks" }).waitFor();
+    assert.equal(await page.locator("iframe").count(), 1, "Test frames should be gone");
+    assert.equal(await page.locator(".starter-check li").count(), 2);
+    assert.equal(
+      await page.locator(".starter-check li").filter({ hasText: "Task passed" }).count(),
+      2,
+    );
     await button("Phone").click();
     const preview = page.frameLocator("iframe");
     await preview.getByRole("heading", { name: title }).waitFor();
@@ -71,11 +78,63 @@ try {
         await target.getByRole("checkbox", { name: "Bring a hat" }).check();
         await target.getByText("1 of 4 complete").waitFor();
       } else {
-        await target.getByText("See details", { exact: false }).click();
+        await target.getByText("See details", { exact: false }).press("Enter");
+        assert.ok(await target.locator("#details").evaluate((el) => el === document.activeElement));
         await target.getByText("Where to start").press("Enter");
         await target.getByText(/Find our guide/).waitFor();
       }
       assert.ok(await target.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    }
+    await button("Edit plan").click();
+    const longTitle =
+      "Community gathering for neighbors interested in local conservation and stewardship";
+    await page.getByLabel(kind === "app" ? "App name" : "Website name").fill(longTitle);
+    if (kind === "app")
+      await page
+        .getByLabel(/Checklist items/)
+        .fill(Array.from({ length: 12 }, (_, i) => "Task " + (i + 1)).join("\n"));
+    await button("Preview " + kind).press("Enter");
+    await button("Preview repair").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+    const original = await page.locator("iframe").getAttribute("srcdoc");
+    await button("Preview repair").press("Enter");
+    const repaired = await page.locator("iframe").getAttribute("srcdoc");
+    assert.notEqual(original, repaired);
+    assert.ok(!repaired.includes("postMessage"));
+    await button("Show original").press("Enter");
+    assert.equal(await page.locator("iframe").getAttribute("srcdoc"), original);
+    await button("Preview repair").click();
+    const next = page.waitForEvent("download");
+    await button("Download HTML").click();
+    const revision = await next;
+    const revisedFile = join(scratch, "revised-" + kind + ".html");
+    await revision.saveAs(revisedFile);
+    assert.equal(await readFile(revisedFile, "utf8"), repaired);
+    await opened.setViewportSize({ width: 320, height: 640 });
+    await opened.goto(pathToFileURL(revisedFile).href);
+    await opened.getByRole("heading", { name: longTitle }).waitFor();
+    const action = kind === "app" ? "form button" : "a[href='#details']";
+    assert.ok(
+      await opened
+        .locator(action)
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
+    if (kind === "app") {
+      assert.equal(await opened.getByRole("checkbox").count(), 12);
+      const input = opened.getByLabel("New item");
+      await input.fill("   ");
+      await input.press("Enter");
+      assert.equal(await opened.getByRole("checkbox").count(), 12);
+      await input.fill("Take pictures");
+      await input.press("Enter");
+      await opened.getByRole("checkbox", { name: "Take pictures" }).press("Space");
+      await opened.getByText("1 of 13 complete").waitFor();
+    } else {
+      await opened.locator(action).press("Enter");
+      await opened.getByText("Where to start").press("Enter");
+      await opened.getByText(/Find our guide/).waitFor();
+      await opened.locator("a[href='#top']").press("Enter");
+      assert.equal(await opened.evaluate(() => document.activeElement.id), "top");
     }
     await opened.close();
     await button("Continue to review").click();
@@ -162,6 +221,7 @@ try {
   }
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
+  console.log("Both starters passed local tasks, repair, restoration, and download checks.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {
   await browser.close();

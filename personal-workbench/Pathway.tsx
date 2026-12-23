@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, CircleCheck, ScanEye, CircleAlert } from "lucide-react";
+import { checkStarter, fits, type Report } from "./starter-check";
 import { downloadBlob } from "@/lib/download-blob";
 import { buildStarter, colors, validStarter, type Starter, type Kind } from "./starter";
 
@@ -164,6 +165,122 @@ export function StarterEditor({
   );
 }
 
+function CheckResults({
+  kind,
+  report,
+  revised,
+  toggle,
+  retry,
+}: {
+  kind: Kind;
+  report: Report | "failed" | null;
+  revised: boolean;
+  toggle: () => void;
+  retry: () => void;
+}) {
+  if (!report)
+    return (
+      <div className="starter-check" role="status">
+        <ScanEye aria-hidden size={20} /> Trying your {kind} on a phone and desktop…
+      </div>
+    );
+  if (report === "failed")
+    return (
+      <div className="starter-check attention">
+        <span role="status">The browser check stopped. Your original is still available.</span>
+        <button onClick={retry}>Try again</button>
+      </div>
+    );
+  const { original, repair } = report;
+  const clean = original.every((r) => fits(r) && r.taskPassed && !r.overflow);
+  const Icon = clean || revised ? CircleCheck : repair ? ScanEye : CircleAlert;
+  const action = kind === "app" ? "Add" : "See details";
+  const change =
+    repair &&
+    [
+      repair.adjustment.formFirst && "moves the new item field above the list",
+      (repair.adjustment.phone || repair.adjustment.wide) && "reduces the heading and intro size",
+    ]
+      .filter(Boolean)
+      .join(" and ");
+  return (
+    <aside
+      aria-label="Automatic checks"
+      className={"starter-check" + (!clean && !repair ? " attention" : "")}
+    >
+      <Icon size={21} aria-hidden />
+      <div>
+        <strong role="status">
+          {clean
+            ? "Phone and desktop checks passed"
+            : repair
+              ? revised
+                ? "Repaired version selected for download"
+                : "Repair available · Original selected"
+              : "Review the original before downloading"}
+        </strong>
+        {repair && <p>The repair {change}. Switching versions restarts the preview.</p>}
+        {!clean && !repair && <p>Focus couldn’t verify a repair. Try editing the plan.</p>}
+        <details>
+          <summary>What Focus tested</summary>
+          <p>
+            {kind === "app"
+              ? "Reject a blank item, add a new one, check it off, and verify progress."
+              : "Follow See details, open and close a section if present, and return to the top."}{" "}
+            These tests run on separate copies in this browser.
+          </p>
+          <p>
+            Focus checks for sideways scrolling, a heading taller than 35% of the screen, and
+            whether {action} fits on the first screen.
+          </p>
+          {repair && (
+            <p>
+              Both versions passed the visitor task. Measurements show the original → repair, in
+              pixels.
+            </p>
+          )}
+          <ul>
+            {original.map((r, i) => {
+              const other = repair?.readings[i];
+              return (
+                <li key={r.width}>
+                  <strong>
+                    {r.width} × {r.height}
+                  </strong>{" "}
+                  · Task {r.taskPassed ? "passed" : "failed"}
+                  {r.overflow
+                    ? " · Sideways scroll " + r.overflow + " px"
+                    : " · No sideways scroll"}
+                  <div>
+                    Heading height {r.titleHeight}
+                    {other && " → " + other.titleHeight} px · Bottom of {action} {r.actionBottom}
+                    {other && " → " + other.actionBottom} px
+                    {" · First entry "}
+                    {r.entryTop}
+                    {other && " → " + other.entryTop} px from the top
+                  </div>
+                  {!other && !fits(r) && (
+                    <div>
+                      {r.actionBottom > r.height
+                        ? action + " needs scrolling."
+                        : "The heading takes over 35% of the screen."}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      </div>
+      {repair && (
+        <button type="button" onClick={toggle}>
+          {revised ? "Show original" : "Preview repair"}
+        </button>
+      )}
+    </aside>
+  );
+}
+
 export function StarterPreview({
   kind,
   draft,
@@ -174,7 +291,23 @@ export function StarterPreview({
   go: (stop: Stop) => void;
 }) {
   const [phone, setPhone] = useState(false);
-  const html = buildStarter(kind, draft);
+  const [attempt, setAttempt] = useState(0);
+  const [report, setReport] = useState<Report | "failed" | null>(null);
+  const [revised, setRevised] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    checkStarter(kind, draft, controller.signal).then(
+      (result) => {
+        if (!controller.signal.aborted) setReport(result);
+      },
+      () => {
+        if (!controller.signal.aborted) setReport("failed");
+      },
+    );
+    return () => controller.abort();
+  }, [kind, draft, attempt]);
+  const html =
+    (revised && report && report !== "failed" && report.repair?.html) || buildStarter(kind, draft);
   return (
     <section className="starter-preview edition-card">
       <h2>Try your {kind}</h2>
@@ -183,6 +316,16 @@ export function StarterPreview({
           ? "Add an item, then check it off. Your download starts with the list from your plan."
           : "Follow the link to Details and try the sections. The download contains this page."}
       </p>
+      <CheckResults
+        report={report}
+        kind={kind}
+        revised={revised}
+        toggle={() => setRevised(!revised)}
+        retry={() => {
+          setReport(null);
+          setAttempt(attempt + 1);
+        }}
+      />
       <div className="preview-tools">
         <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>
           Full width

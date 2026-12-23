@@ -788,6 +788,55 @@ footer.wrap {
 .starter-preview .phone {
   max-width: 377px;
 }
+.starter-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  color: #184f50;
+  background: #ecf8f5;
+  border: 1px solid #b9ddd5;
+  padding: 0.9rem 1rem;
+  border-radius: 0.8rem;
+  margin-block: 1rem;
+}
+.starter-check.attention {
+  background: #f5f1ff;
+  border-color: #d1c4ed;
+  color: #54366f;
+}
+.starter-check > svg {
+  margin-top: 0.15rem;
+}
+.starter-check > div {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+.starter-check p,
+.starter-check ul {
+  margin: 0.3rem 0;
+}
+.starter-check li + li {
+  margin-top: 0.65rem;
+}
+.starter-check ul {
+  padding-left: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.starter-check details {
+  font-size: 0.92rem;
+}
+.starter-check details summary {
+  padding-block: 0.4rem;
+}
+.starter-check > button {
+  align-self: center;
+}
+@media (max-width: 600px) {
+  .starter-check > svg {
+    display: none;
+  }
+}
 .next-review {
   margin-top: 1rem;
 }

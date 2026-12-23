@@ -12,6 +12,14 @@ The Garden Path shows your current step. Select a step to go back or choose **Pr
 
 For new projects, preview at full width or phone width and choose **Download HTML**. This saves the same HTML as the preview. Use **Revision review** to compare two versions of a task. The review notebook is shared across paths.
 
+## Automatic checks in Preview
+
+Each new starter runs in disposable sandboxed browser frames at 320 × 640 and 1280 × 800 CSS pixels. Focus tries to reject a blank checklist item, recover, add an item, and mark it complete. On a website it follows the details link, toggles a section if present, and goes back to the top. These checks use synthetic clicks. Try the visible preview with your keyboard, too.
+
+Focus looks for sideways scrolling, a title taller than 35% of the screen, or an Add or See details button below the first screen. It can bring the input above the list and adjust the heading and introductory type without changing your words. A repair has to fix the layout issue, pass the task at both sizes, avoid sideways scrolling, and keep the first entry in reach if it moves down. These thresholds are design choices. They do not measure visual taste or certify accessibility.
+
+Open **What Focus tested** to compare measurements. **Preview repair** selects the repaired page for download. **Show original** restores the original. Switching versions restarts the preview. Leaving Preview clears that selection. A timeout or unsuccessful check leaves the original available. Focus never runs uploaded project code in these checks.
+
 ## Try a change
 
 Open the included Field Notes example or select a matching React/Vite page and CSS module from your project. Confirm the roles, inspect the proposed change, and use the commands in the downloaded bundle to apply and undo it on an isolated copy.
@@ -30,6 +38,6 @@ Record a failed attempt before trying a repair. Once the revision passes all sel
 
 ## Source
 
-The guide indexes chapters, references, and appendices from *Frontend Everything*, tenth edition, December 20, 2026. Search its headings and topic vocabulary. Selecting your original PDF opens the cited pages locally. The checked-in index contains bibliographic metadata and topic terms. To regenerate it, install the Python package `pypdf` and run `python personal-workbench/index-guide.py /path/to/frontend-everything-tenth-edition.pdf`.
+The guide indexes chapters, references, and appendices from _Frontend Everything_, tenth edition, December 20, 2026. Search its headings and topic vocabulary. Selecting your original PDF opens the cited pages locally. The checked-in index contains bibliographic metadata and topic terms. To regenerate it, install the Python package `pypdf` and run `python personal-workbench/index-guide.py /path/to/frontend-everything-tenth-edition.pdf`.
 
 The revision workflow draws specifically on chapters 39j–39m, pages 582–599. The book reports several measures of preference and an eight-brief revision experiment. Focus records outcomes for the selected task and keeps untested checks visible. A passing review covers only the recorded conditions.

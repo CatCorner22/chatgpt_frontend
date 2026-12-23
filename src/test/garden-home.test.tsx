@@ -599,7 +599,7 @@ describe("Garden home", () => {
 
   it("walks the new app pathway and restores its place before the map", async () => {
     const ui = render(<GardenHome />);
-    fireEvent.click(await screen.findByRole("radio", { name: "New app", exact: true }));
+    fireEvent.click(await screen.findByRole("radio", { name: "New app" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("link", { name: "Work on the page content" })).toHaveAttribute(
       "href",

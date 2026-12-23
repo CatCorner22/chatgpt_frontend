@@ -185,7 +185,7 @@ function CheckResults({
         <ScanEye aria-hidden size={20} />
         {revised
           ? "Rechecking your selected repair before preview and download."
-          : `Trying your ${kind} on a phone and desktop…`}
+          : `Trying your ${kind} on small, wide, and landscape screens…`}
       </div>
     );
   if (report === "failed" || (revised && selectedRepair !== report.repair?.html))
@@ -201,14 +201,18 @@ function CheckResults({
       </div>
     );
   const { original, repair } = report;
-  const clean = original.every((r) => fits(r) && r.taskPassed && !r.overflow);
+  const problem =
+    original.find((r) => !r.taskPassed || r.overflow) ??
+    original.find((r) => r.actionBottom > r.height) ??
+    original.find((r) => !fits(r));
+  const clean = !problem;
   const Icon = clean || revised ? CircleCheck : repair ? ScanEye : CircleAlert;
   const action = kind === "app" ? "Add" : "See details";
   const change =
     repair &&
     [
       repair.adjustment.formFirst && "moves the new item field above the list",
-      (repair.adjustment.phone || repair.adjustment.wide) && "reduces the heading and intro size",
+      repair.adjustment.compact && "uses smaller type for the heading and introduction",
     ]
       .filter(Boolean)
       .join(" and ");
@@ -221,13 +225,25 @@ function CheckResults({
       <div>
         <strong role="status">
           {clean
-            ? "Phone and desktop checks passed"
+            ? `Checks passed at all ${original.length} screen sizes`
             : repair
               ? revised
                 ? "Repaired version selected for download"
                 : "Repair available · Original selected"
               : "Review the original before downloading"}
         </strong>
+        {problem && (
+          <p>
+            At {problem.width} × {problem.height},{" "}
+            {!problem.taskPassed
+              ? "the visitor task failed."
+              : problem.overflow
+                ? "the page scrolls sideways."
+                : problem.actionBottom > problem.height
+                  ? `the original needs ${problem.actionBottom - problem.height} px of scrolling to show the full “${action}” button.`
+                  : "the original heading uses more than 35% of the screen height."}
+          </p>
+        )}
         {repair && <p>The repair {change}. Switching versions restarts the preview.</p>}
         {!clean && !repair && <p>Focus couldn’t verify a repair. Try editing the plan.</p>}
         <details>
@@ -240,7 +256,8 @@ function CheckResults({
           </p>
           <p>
             Focus checks for sideways scrolling, a heading taller than 35% of the screen, and
-            whether {action} fits on the first screen.
+            whether {action} fits on the first screen. The height targets are design suggestions.
+            Scrolling down is fine if it suits your project.
           </p>
           {repair && (
             <p>
@@ -252,7 +269,7 @@ function CheckResults({
             {original.map((r, i) => {
               const other = repair?.readings[i];
               return (
-                <li key={r.width}>
+                <li key={`${r.width}x${r.height}`}>
                   <strong>
                     {r.width} × {r.height}
                   </strong>{" "}
@@ -303,7 +320,7 @@ export function StarterPreview({
   selectRepair: (html: string | null) => void;
   go: (stop: Stop) => void;
 }) {
-  const [phone, setPhone] = useState(false);
+  const [view, setView] = useState("full");
   const [attempt, setAttempt] = useState(0);
   const [report, setReport] = useState<Report | "failed" | null>(null);
   useEffect(() => {
@@ -344,11 +361,18 @@ export function StarterPreview({
         }}
       />
       <div className="preview-tools">
-        <button type="button" aria-pressed={!phone} onClick={() => setPhone(false)}>
+        <button type="button" aria-pressed={view === "full"} onClick={() => setView("full")}>
           Full width
         </button>
-        <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}>
+        <button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}>
           Phone
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "landscape"}
+          onClick={() => setView("landscape")}
+        >
+          Landscape
         </button>
         <button type="button" onClick={() => go("plan")}>
           Edit plan
@@ -368,13 +392,20 @@ export function StarterPreview({
           Download HTML
         </button>
       </div>
+      {view === "landscape" && (
+        <p className="landscape-hint">
+          600 × 360 preview. Scroll sideways inside the preview to see the full width.
+        </p>
+      )}
       {html && (
-        <iframe
-          title={choices[kind].label + " preview"}
-          sandbox="allow-scripts allow-forms"
-          srcDoc={html}
-          className={phone ? "phone" : ""}
-        />
+        <div className="preview-window">
+          <iframe
+            title={choices[kind].label + " preview"}
+            sandbox="allow-scripts allow-forms"
+            srcDoc={html}
+            className={view}
+          />
+        </div>
       )}
       <button className="review-primary" type="button" onClick={() => go("review")}>
         Continue to review

@@ -776,6 +776,12 @@ footer.wrap {
 .starter-plan form button {
   justify-self: start;
 }
+.starter-preview {
+  container-type: inline-size;
+}
+.preview-window {
+  overflow: auto;
+}
 .starter-preview iframe {
   background: white;
   display: block;
@@ -787,6 +793,16 @@ footer.wrap {
 }
 .starter-preview .phone {
   max-width: 377px;
+}
+.starter-preview .landscape {
+  box-sizing: content-box;
+  width: 600px;
+  height: 360px;
+}
+@container (min-width: 602px) {
+  .landscape-hint {
+    display: none;
+  }
 }
 .starter-check {
   display: flex;

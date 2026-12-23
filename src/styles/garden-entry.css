@@ -180,9 +180,23 @@
     margin-top: 8px;
   }
 
+  .garden-goals.garden-entry-choices {
+    gap: 8px;
+    margin-top: 12px;
+  }
+
   .garden-entry-choices .garden-goal {
     gap: 10px;
-    padding: 12px;
+    padding: 9px 12px;
+  }
+
+  .garden-entry-choices .garden-goal strong {
+    font-size: 18px;
+  }
+
+  .garden-entry-choices .garden-goal span > span {
+    margin-top: 2px;
+    line-height: 1.3;
   }
 }
 

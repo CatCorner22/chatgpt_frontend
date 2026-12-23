@@ -121,6 +121,32 @@ async function getExample() {
   );
 }
 
+const planKey = "focus.personal.trial-plan.v1";
+const initialPlan = {
+  draft: draftDefaults,
+  palette: "Tidal teal" as Palette,
+  radius: 10,
+  revision: 0,
+};
+function readTrialPlan(): typeof initialPlan | null {
+  try {
+    const plan = JSON.parse(sessionStorage.getItem(planKey) || "null");
+    if (
+      !plan ||
+      typeof plan.palette !== "string" ||
+      !Object.hasOwn(palettes, plan.palette) ||
+      ![4, 10, 18].includes(plan.radius) ||
+      plan.draft?.designId !== draftDefaults.designId ||
+      targetStepIssues(plan.draft, 1, []).length ||
+      targetStepIssues(plan.draft, 2, []).length
+    )
+      return null;
+    return { draft: plan.draft, palette: plan.palette, radius: plan.radius, revision: 0 };
+  } catch {
+    return null;
+  }
+}
+
 export function Workbench() {
   const [walk, setWalk] = useState(readWalk);
   const [starters, setStarters] = useState(() => ({
@@ -129,15 +155,14 @@ export function Workbench() {
   }));
   const { project, stop } = walk;
   const kind = project === "app" || project === "website" ? project : null;
-  const [config, setConfig] = useState({
-    draft: draftDefaults,
-    palette: "Tidal teal" as Palette,
-    radius: 10,
-    revision: 0,
-  });
+  const [savedPlan] = useState(readTrialPlan);
+  const [planAccepted, setPlanAccepted] = useState(!!savedPlan);
+  const [config, setConfig] = useState(savedPlan ?? initialPlan);
   const [edit, setEdit] = useState(config);
-  const previewReady = kind ? validStarter(starters[kind]) : project === "edit" && edit === config;
-  const currentStop = kind && stop === "preview" && !previewReady ? "plan" : stop;
+  const previewReady = kind
+    ? validStarter(starters[kind])
+    : project === "edit" && planAccepted && edit === config;
+  const currentStop = stop === "preview" && !previewReady ? "plan" : stop;
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   function go(destination: Stop, selected: Project | null = project) {
@@ -175,9 +200,13 @@ export function Workbench() {
     }
     if (!changed) setEdit(config);
     setIssue("");
-    setNotice(
-      changed ? "Design and trial plan saved for this tab." : "The current plan is already in use.",
-    );
+    setPlanAccepted(true);
+    try {
+      sessionStorage.setItem(planKey, JSON.stringify(edit));
+      setNotice("Design and trial plan saved for this tab.");
+    } catch {
+      setNotice("Tab storage is unavailable. Refreshing will clear the trial plan.");
+    }
     go("preview");
   }
   function captureContext() {

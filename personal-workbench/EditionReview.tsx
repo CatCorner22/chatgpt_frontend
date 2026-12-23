@@ -179,7 +179,18 @@ export default function EditionReview() {
     if (!session || !file || (phase === "baseline" && baselineLocked)) return;
     try {
       if (file.size > 64 * 1024) throw new Error("Choose a Focus capture smaller than 64 KB.");
-      const samples = readCapture(JSON.parse(await file.text()), session.review);
+      // Windows PowerShell can redirect the collector's output as UTF-16.
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const encoding =
+        bytes[0] === 255 && bytes[1] === 254
+          ? "utf-16le"
+          : bytes[0] === 254 && bytes[1] === 255
+            ? "utf-16be"
+            : "utf-8";
+      const samples = readCapture(
+        JSON.parse(new TextDecoder(encoding).decode(bytes)),
+        session.review,
+      );
       if (job !== readJob.current) return;
       if (active.current !== session)
         throw new Error("The review changed while the file was being read. Select it again.");

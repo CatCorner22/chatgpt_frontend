@@ -84,6 +84,14 @@ try {
   }
   await button("Edit existing app or website").click();
   await step("Trial plan");
+  const task = "Check whether the visitor can join the Field Notes list.";
+  await page.getByLabel("Task to try in the preview").fill(task);
+  await page.getByLabel("Color palette").selectOption("Forest green");
+  await button("Use this plan").click();
+  await page.reload();
+  await button("Edit design and plan").click();
+  assert.equal(await page.getByLabel("Task to try in the preview").inputValue(), task);
+  assert.equal(await page.getByLabel("Color palette").inputValue(), "Forest green");
   await button("Use this plan").click();
   await step("Source and proposal");
   await button("Revision review").click();

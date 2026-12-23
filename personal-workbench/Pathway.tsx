@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, CircleCheck, ScanEye, CircleAlert } from "lucide-react";
-import { checkStarter, fits, type Report } from "./starter-check";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, CircleCheck, ScanEye, CircleAlert, PanelsTopLeft } from "lucide-react";
+import { fits, type Report } from "./starter-check";
+import { DesignComparison } from "./DesignComparison";
+import { useStarterReport } from "./use-starter-report";
 import { downloadBlob } from "@/lib/download-blob";
-import { buildStarter, colors, validStarter, type Starter, type Kind } from "./starter";
+import { buildStarter, colors, designOf, validStarter, type Starter, type Kind } from "./starter";
 
-import { choices, stops, type Walk, type Stop, type Project } from "./walk";
+import { choices, saveStarter, stops, type Walk, type Stop, type Project } from "./walk";
 export function ProjectChoice({ choose }: { choose: (project: Project) => void }) {
   return (
     <div className="project-choices">
@@ -87,12 +89,7 @@ export function StarterEditor({
     const next = { ...draft, ...patch };
     change(next);
     setError("");
-    try {
-      sessionStorage.setItem("focus.personal.starter." + kind, JSON.stringify(next));
-      setStorageIssue(false);
-    } catch {
-      setStorageIssue(true);
-    }
+    setStorageIssue(!saveStarter(kind, next));
   }
   return (
     <section className="starter-plan edition-card">
@@ -310,31 +307,39 @@ function CheckResults({
 export function StarterPreview({
   kind,
   draft,
+  change,
   selectedRepair,
   selectRepair,
   go,
 }: {
   kind: Kind;
   draft: Starter;
+  change: (draft: Starter) => void;
   selectedRepair: string | null;
   selectRepair: (html: string | null) => void;
   go: (stop: Stop) => void;
 }) {
   const [view, setView] = useState("full");
-  const [attempt, setAttempt] = useState(0);
-  const [report, setReport] = useState<Report | "failed" | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    checkStarter(kind, draft, controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) setReport(result);
-      },
-      () => {
-        if (!controller.signal.aborted) setReport("failed");
-      },
-    );
-    return () => controller.abort();
-  }, [kind, draft, attempt]);
+  const { report, retry } = useStarterReport(kind, draft);
+  const [comparing, setComparing] = useState(false);
+  const [storageIssue, setStorageIssue] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (!comparing && returning.current) {
+      trigger.current?.focus();
+      returning.current = false;
+    }
+  }, [comparing]);
+  const design = designOf(draft);
+  function close(next?: Starter) {
+    if (next) {
+      change(next);
+      setStorageIssue(!saveStarter(kind, next));
+    }
+    returning.current = true;
+    setComparing(false);
+  }
   const verifiedRepair = report && report !== "failed" ? report.repair?.html : undefined;
   const html =
     selectedRepair === null
@@ -344,72 +349,102 @@ export function StarterPreview({
         : undefined;
   return (
     <section className="starter-preview edition-card">
-      <h2>Try your {kind}</h2>
-      <p>
-        {kind === "app"
-          ? "Add an item, then check it off. Your download starts with the list from your plan."
-          : "Follow the link to Details and try the sections. The download contains this page."}
-      </p>
-      <CheckResults
-        report={report}
-        kind={kind}
-        selectedRepair={selectedRepair}
-        toggle={() => selectRepair(selectedRepair === null ? (verifiedRepair ?? null) : null)}
-        retry={() => {
-          setReport(null);
-          setAttempt(attempt + 1);
-        }}
-      />
-      <div className="preview-tools">
-        <button type="button" aria-pressed={view === "full"} onClick={() => setView("full")}>
-          Full width
-        </button>
-        <button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}>
-          Phone
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === "landscape"}
-          onClick={() => setView("landscape")}
-        >
-          Landscape
-        </button>
-        <button type="button" onClick={() => go("plan")}>
-          Edit plan
-        </button>
-        <button
-          type="button"
-          className="review-primary"
-          disabled={!html}
-          onClick={() => {
-            if (html)
-              downloadBlob(
-                new Blob([html], { type: "text/html;charset=utf-8" }),
-                "focus-" + kind + ".html",
-              );
-          }}
-        >
-          Download HTML
+      {comparing && (
+        <DesignComparison
+          kind={kind}
+          draft={draft}
+          current={report}
+          repaired={selectedRepair !== null}
+          close={close}
+        />
+      )}
+      <div hidden={comparing}>
+        <div className="design-bar">
+          <div>
+            <h2>Try your {kind}</h2>
+            <span className="current-look">
+              <i aria-hidden data-design={design} />
+              {design} · {draft.color}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="compare-launch"
+            ref={trigger}
+            onClick={() => setComparing(true)}
+          >
+            <PanelsTopLeft size={18} aria-hidden />
+            Compare designs
+          </button>
+        </div>
+        {storageIssue && (
+          <p role="alert">
+            Your browser couldn’t save the design. Download your page before reloading.
+          </p>
+        )}
+        <p>
+          {kind === "app"
+            ? "Add an item, then check it off. Your download starts with the list from your plan."
+            : "Follow the link to Details and try the sections. The download contains this page."}
+        </p>
+        <CheckResults
+          report={report}
+          kind={kind}
+          selectedRepair={selectedRepair}
+          toggle={() => selectRepair(selectedRepair === null ? (verifiedRepair ?? null) : null)}
+          retry={retry}
+        />
+        <div className="preview-tools">
+          <button type="button" aria-pressed={view === "full"} onClick={() => setView("full")}>
+            Full width
+          </button>
+          <button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}>
+            Phone
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "landscape"}
+            onClick={() => setView("landscape")}
+          >
+            Landscape
+          </button>
+          <button type="button" onClick={() => go("plan")}>
+            Edit plan
+          </button>
+          <button
+            type="button"
+            className="review-primary"
+            disabled={!html}
+            onClick={() => {
+              if (html)
+                downloadBlob(
+                  new Blob([html], { type: "text/html;charset=utf-8" }),
+                  "focus-" + kind + ".html",
+                );
+            }}
+          >
+            Download HTML
+          </button>
+        </div>
+        {view === "landscape" && (
+          <p className="landscape-hint">
+            600 × 360 preview. Scroll sideways inside the preview to see the full width.
+          </p>
+        )}
+        {html && (
+          <div className="preview-window">
+            <iframe
+              title={choices[kind].label + " preview"}
+              sandbox="allow-scripts allow-forms"
+              srcDoc={html}
+              className={view}
+            />
+          </div>
+        )}
+        <button className="review-primary" type="button" onClick={() => go("review")}>
+          Continue to review
         </button>
       </div>
-      {view === "landscape" && (
-        <p className="landscape-hint">
-          600 × 360 preview. Scroll sideways inside the preview to see the full width.
-        </p>
-      )}
-      {html && (
-        <div className="preview-window">
-          <iframe
-            title={choices[kind].label + " preview"}
-            sandbox="allow-scripts allow-forms"
-            srcDoc={html}
-            className={view}
-          />
-        </div>
-      )}
-      <button className="review-primary" type="button" onClick={() => go("review")}>
-        Continue to review
-      </button>
     </section>
   );
 }

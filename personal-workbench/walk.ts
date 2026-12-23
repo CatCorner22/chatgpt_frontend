@@ -1,5 +1,5 @@
 import { AppWindow, PanelsTopLeft, PencilRuler } from "lucide-react";
-import { colors, examples, type Kind, type Starter } from "./starter";
+import { colors, designOf, examples, type Kind, type Starter } from "./starter";
 export const choices = {
   app: {
     label: "New app",
@@ -47,6 +47,15 @@ export function saveWalk(walk: Walk) {
   }
 }
 
+export function saveStarter(kind: Kind, draft: Starter): boolean {
+  try {
+    sessionStorage.setItem("focus.personal.starter." + kind, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadStarter(kind: Kind): Starter {
   try {
     const saved = JSON.parse(sessionStorage.getItem("focus.personal.starter." + kind) || "null");
@@ -58,7 +67,13 @@ export function loadStarter(kind: Kind): Starter {
       typeof saved.color === "string" &&
       Object.hasOwn(colors, saved.color)
     )
-      return saved;
+      return {
+        title: saved.title,
+        summary: saved.summary,
+        entries: saved.entries,
+        color: saved.color,
+        design: designOf(saved),
+      };
   } catch {
     // The starter is usable with memory-only storage, too.
   }

@@ -1,4 +1,12 @@
-import { assess, checkIds, isReview, newReview, viewports, type Review } from "./review-model";
+import {
+  assess,
+  checkIds,
+  isReview,
+  newReview,
+  sameKeyboardTask,
+  viewports,
+  type Review,
+} from "./review-model";
 
 type BaselineOrigin = { baselineFrom: number | null; editedBaselineFrom?: number };
 export type Attempt = BaselineOrigin & { review: Review; recordedAt: string };
@@ -43,6 +51,7 @@ function restoreOrigin<T extends BaselineOrigin & { review: Review }>(
     source.captureId !== entry.review.captureId ||
     source.task !== entry.review.task ||
     source.includeRecovery !== entry.review.includeRecovery ||
+    !sameKeyboardTask(source.keyboardTask, entry.review.keyboardTask) ||
     viewports.some((v) => source.widths[v] !== entry.review.widths[v]) ||
     !canPromote(source)
   ) {
@@ -58,6 +67,8 @@ function restoreOrigin<T extends BaselineOrigin & { review: Review }>(
       a.measured?.scrollWidth === b.measured?.scrollWidth &&
       a.measured?.viewportWidth === b.measured?.viewportWidth &&
       a.measured?.pageErrorCount === b.measured?.pageErrorCount &&
+      a.measured?.journey?.status === b.measured?.journey?.status &&
+      a.measured?.journey?.reason === b.measured?.journey?.reason &&
       checkIds.every((id) => a.results[id] === b.results[id])
     );
   });
@@ -102,6 +113,7 @@ export function archiveAttempt(session: Session, promote: boolean, now: string):
     review.includeRecovery,
   );
   if (review.captureId) next.captureId = review.captureId;
+  if (review.keyboardTask) next.keyboardTask = { ...review.keyboardTask };
   for (const v of viewports)
     next.observations[v].baseline = review.observations[v][promote ? "revision" : "baseline"];
   const history = [

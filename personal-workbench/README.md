@@ -38,6 +38,16 @@ Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PA
 
 Record a failed attempt before trying a repair. Once the revision passes all selected checks, it can become the next baseline. The review and its history are saved in this browser profile. Download the JSON for a portable record. Uploaded source files and the selected PDF remain in tab memory.
 
+### Check a local action by keyboard
+
+For a disposable test copy, select **Test one action by keyboard** when starting the review. Choose an ordinary button, a link to the same origin, or an unchecked checkbox. Enter its exact accessible name. For a button or link, enter the exact text you expect to appear, such as “Open until six”. Choose an action without real-world effects. Use sample data and avoid submissions and destructive actions.
+
+Open **Measure a local preview**. Save the script and **Download keyboard task** file together as `capture-preview.mjs` and `focus-task.json`. Run the displayed command in that folder with `--try-keyboard`. The task is stored as data in JSON. It never becomes a shell command or a script. Keep the task file, capture, and exported review private if your labels or text are sensitive.
+
+The checker uses a fresh Chromium context at each width. It looks for one matching control, tries up to 40 Tab presses, and activates the focused control with Enter or Space. It checks for new visible text or a newly checked state. Keyboard mode limits HTTP requests to GET and HEAD on the local origin, and closes WebSockets. Local JavaScript and GET handlers can still have effects. Use a trusted, standalone test page. Never run this against production.
+
+An inconclusive result remains incomplete. Rerun a fresh capture when an action is ambiguous, interrupted, or already satisfied. Real keyboard testing of one action cannot establish full task completion, visual focus quality, or screen reader support. Record your own observations before promoting a revision.
+
 ## Source
 
 The guide indexes chapters, references, and appendices from _Frontend Everything_, tenth edition, December 20, 2026. Search its headings and topic vocabulary. Selecting your original PDF opens the cited pages locally. The checked-in index contains bibliographic metadata and topic terms. To regenerate it, install the Python package `pypdf` and run `python personal-workbench/index-guide.py /path/to/frontend-everything-tenth-edition.pdf`.

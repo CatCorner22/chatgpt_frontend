@@ -26,7 +26,9 @@
     "test:benchmark": "node --test scripts/benchmark/*.test.mjs",
     "build:sites": "node scripts/build-sites.mjs",
     "test:sites-build": "node --test scripts/sites/build-sites.test.mjs",
-    "test:protected-release": "sh scripts/check-protected-release.sh"
+    "test:protected-release": "sh scripts/check-protected-release.sh",
+    "build:personal-workbench": "node personal-workbench/build.mjs",
+    "test:personal-workbench": "npm run build:personal-workbench && node personal-workbench/smoke.mjs"
   },
   "overrides": {
     "rolldown": "1.2.18",

@@ -1,0 +1,118 @@
+// From a project with playwright-core installed, run:
+// node capture-preview.mjs http://localhost:5173 375 1280
+// Set CHROMIUM_PATH to a local Chrome/Chromium executable when needed.
+import { chromium } from "playwright-core";
+
+const usage = "Usage: node capture-preview.mjs http://localhost:5173 [phone-width] [desktop-width]";
+const isLoopback = (url) =>
+  ["http:", "https:"].includes(url.protocol) &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+  !url.username &&
+  !url.password;
+
+function readWidth(raw, fallback) {
+  if (raw === undefined) return fallback;
+  const width = Number(raw);
+  if (!/^[1-9]\d*$/.test(raw) || !Number.isInteger(width) || width < 240 || width > 3840) {
+    throw new Error("Supply integer widths from 240 to 3840 CSS pixels.");
+  }
+  return width;
+}
+
+async function capture(browser, target, width) {
+  const context = await browser.newContext({
+    viewport: { width, height: 860 },
+    serviceWorkers: "block",
+  });
+  try {
+    const page = await context.newPage();
+    let pageErrorCount = 0;
+    let externalRequest = false;
+    const allowedResource = (url) =>
+      isLoopback(url) || ["data:", "blob:", "about:"].includes(url.protocol);
+    page.on("pageerror", () => pageErrorCount++);
+    await context.route("**/*", (route) => {
+      if (allowedResource(new URL(route.request().url()))) return route.continue();
+      externalRequest = true;
+      return route.abort();
+    });
+    // Block external sockets as well as fetches, without closing local dev-server sockets.
+    await context.routeWebSocket("**/*", (socket) => {
+      const destination = new URL(socket.url());
+      if (
+        ["ws:", "wss:"].includes(destination.protocol) &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(destination.hostname)
+      ) {
+        socket.connectToServer();
+      } else {
+        externalRequest = true;
+        socket.close();
+      }
+    });
+    const response = await page.goto(target.href, { waitUntil: "load", timeout: 15000 });
+    if (!response || !response.ok() || !isLoopback(new URL(page.url()))) {
+      throw new Error("The local preview did not load successfully.");
+    }
+    const dimensions = await page.evaluate(async () => {
+      const layout = async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const root = document.documentElement;
+        return { scrollWidth: root.scrollWidth, viewportWidth: root.clientWidth };
+      };
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Initial layout timed out.")), 10000);
+      });
+      try {
+        return await Promise.race([layout(), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+    if (externalRequest)
+      throw new Error("This preview requested an external resource. Use a fully local preview.");
+    if (!dimensions.viewportWidth || !dimensions.scrollWidth)
+      throw new Error("The initial layout could not be measured.");
+    return { ...dimensions, pageErrorCount };
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const [input, phone, desktop, ...extra] = process.argv.slice(2);
+  if (!input || extra.length) throw new Error(usage);
+  const target = new URL(input);
+  if (
+    !/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i.test(input) ||
+    !isLoopback(target)
+  ) {
+    throw new Error("Supply an HTTP or HTTPS address on localhost, 127.0.0.1 or [::1].");
+  }
+  const widths = { phone: readWidth(phone, 375), desktop: readWidth(desktop, 1280) };
+  if (widths.phone >= widths.desktop)
+    throw new Error("The phone width must be smaller than the desktop width.");
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    // Chromium follows redirects at the network layer. Keep non-loopback destinations offline there too.
+    proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1,[::1]" },
+  });
+  try {
+    const measurements = {
+      phone: await capture(browser, target, widths.phone),
+      desktop: await capture(browser, target, widths.desktop),
+    };
+    process.stdout.write(
+      JSON.stringify({ format: "focus-preview-v1", widths, measurements }, null, 2) + "\n",
+    );
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

@@ -1,0 +1,1799 @@
+{
+  "title": "Frontend Everything",
+  "edition": 10,
+  "date": "2026-12-20",
+  "pages": 1073,
+  "sourceSha256": "148dbc18dd7d854b979745aab9ca92fcae64d6268c822978ca79743ad2fb0df5",
+  "sections": [
+    {
+      "kind": "Chapter",
+      "id": "0",
+      "title": "How to Use This Book",
+      "start": 8,
+      "end": 19,
+      "topics": [
+        "label",
+        "experiment",
+        "focus",
+        "WCAG",
+        "button",
+        "color",
+        "comparison",
+        "date"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "1",
+      "title": "What Makes an Interface Intuitive",
+      "start": 20,
+      "end": 28,
+      "topics": [
+        "button",
+        "label",
+        "link",
+        "menu",
+        "navigation",
+        "search",
+        "state",
+        "testing"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "2",
+      "title": "Perception: How People See a Screen",
+      "start": 29,
+      "end": 35,
+      "topics": [
+        "color",
+        "field",
+        "contrast",
+        "heading",
+        "spacing",
+        "error",
+        "form",
+        "icon"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "3",
+      "title": "Cognition: Memory, Attention, Load and the Laws of Decision",
+      "start": 36,
+      "end": 44,
+      "topics": [
+        "cognition",
+        "comparison",
+        "focus",
+        "form",
+        "input",
+        "menu",
+        "pointer",
+        "state"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "9b",
+      "title": "Line Length, Measured: Why 65ch Gives You 80 Characters",
+      "start": 46,
+      "end": 49,
+      "topics": [
+        "font",
+        "WCAG",
+        "CSS",
+        "heading",
+        "browser",
+        "layout",
+        "token"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "9c",
+      "title": "Type that scales: fluid type, zoom and the 2.5× rule, computed",
+      "start": 50,
+      "end": 57,
+      "topics": [
+        "zoom",
+        "font",
+        "viewport",
+        "browser",
+        "CSS",
+        "heading",
+        "WCAG",
+        "accessibility"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "10b",
+      "title": "Text That Survives: Reflow, Zoom and Text Spacing, Measured",
+      "start": 58,
+      "end": 63,
+      "topics": [
+        "spacing",
+        "zoom",
+        "font",
+        "grid",
+        "overflow",
+        "CSS",
+        "button",
+        "reflow"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "10c",
+      "title": "Web Fonts, Measured: Invisible Text, the Swap Jump and a Fallback That Fits",
+      "start": 64,
+      "end": 70,
+      "topics": [
+        "font",
+        "layout",
+        "browser",
+        "CSS",
+        "button",
+        "heading"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "11b",
+      "title": "Color You Can Prove: OKLCH Lightness Bands That Guarantee Contrast",
+      "start": 71,
+      "end": 75,
+      "topics": [
+        "color",
+        "WCAG",
+        "contrast",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "11c",
+      "title": "Dark Mode, Engineered: What the Browser Changes and What It Does Not",
+      "start": 76,
+      "end": 79,
+      "topics": [
+        "color",
+        "browser",
+        "link",
+        "token",
+        "input",
+        "button",
+        "focus",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "12b",
+      "title": "Icons, Measured: Names, Gaps and Forced Colors",
+      "start": 80,
+      "end": 85,
+      "topics": [
+        "icon",
+        "color",
+        "button",
+        "ARIA",
+        "search",
+        "label",
+        "font",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "26c",
+      "title": "Keeping a Design System Honest: Drift Audits and Visual Regression, Measured",
+      "start": 86,
+      "end": 91,
+      "topics": [
+        "token",
+        "color",
+        "browser",
+        "regression",
+        "state",
+        "baseline",
+        "focus",
+        "link"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "27b",
+      "title": "Design Tokens You Can Prove: A Contract, a Verifier and a Typical Palette That Fails 15 Pairs",
+      "start": 92,
+      "end": 98,
+      "topics": [
+        "token",
+        "color",
+        "button",
+        "label",
+        "browser",
+        "field",
+        "state",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "28b",
+      "title": "Component Contracts, Tested: A Specification That Runs",
+      "start": 99,
+      "end": 103,
+      "topics": [
+        "state",
+        "token",
+        "color",
+        "focus",
+        "browser",
+        "field",
+        "contrast",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "30b",
+      "title": "CSS That Composes: Layers, Specificity, Variables and Containers, Measured",
+      "start": 104,
+      "end": 110,
+      "topics": [
+        "color",
+        "CSS",
+        "field",
+        "grid",
+        "input",
+        "layout",
+        "state",
+        "token"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "30c",
+      "title": "Tailwind and React, Measured: What the Defaults Do to Focus, Contrast and State",
+      "start": 111,
+      "end": 116,
+      "topics": [
+        "focus",
+        "color",
+        "contrast",
+        "field",
+        "label",
+        "link",
+        "state",
+        "button"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17a",
+      "title": "The Anatomy of a Line: Borders, Outlines, Strokes and Rings",
+      "start": 118,
+      "end": 128,
+      "topics": [
+        "color",
+        "contrast",
+        "focus",
+        "button",
+        "state",
+        "WCAG",
+        "CSS",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17b",
+      "title": "Focus Indicators, Engineered and Measured",
+      "start": 129,
+      "end": 138,
+      "topics": [
+        "focus",
+        "color",
+        "button",
+        "state",
+        "scroll",
+        "contrast",
+        "link",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17c",
+      "title": "Button Anatomy",
+      "start": 139,
+      "end": 148,
+      "topics": [
+        "button",
+        "color",
+        "disabled",
+        "icon",
+        "label",
+        "focus",
+        "state",
+        "ARIA"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17d",
+      "title": "Text Field Anatomy",
+      "start": 149,
+      "end": 155,
+      "topics": [
+        "field",
+        "error",
+        "color",
+        "input",
+        "focus",
+        "label",
+        "ARIA",
+        "WCAG"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17e",
+      "title": "Checkbox, Radio and Switch Anatomy",
+      "start": 156,
+      "end": 165,
+      "topics": [
+        "color",
+        "checkbox",
+        "state",
+        "label",
+        "focus",
+        "CSS",
+        "contrast",
+        "WCAG"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17f",
+      "title": "Links, Tabs, Chips, Badges, Tooltips and Dividers",
+      "start": 166,
+      "end": 174,
+      "topics": [
+        "color",
+        "link",
+        "focus",
+        "CSS",
+        "button",
+        "WCAG",
+        "contrast",
+        "state"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17g",
+      "title": "Dialogs, Popovers, Menus and Toasts: Layers Above the Page",
+      "start": 175,
+      "end": 181,
+      "topics": [
+        "dialog",
+        "focus",
+        "menu",
+        "button",
+        "ARIA",
+        "color",
+        "browser",
+        "error"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17h",
+      "title": "Target Size, Computed: A Checker for WCAG 2.5.8",
+      "start": 182,
+      "end": 184,
+      "topics": [
+        "CSS",
+        "icon",
+        "WCAG",
+        "button",
+        "link",
+        "spacing",
+        "target size",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17i",
+      "title": "Range, Progress, Meter and Select: The Native Controls, Measured",
+      "start": 185,
+      "end": 190,
+      "topics": [
+        "color",
+        "label",
+        "contrast",
+        "keyboard",
+        "WCAG",
+        "ARIA",
+        "input",
+        "accessibility"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17j",
+      "title": "Accordions, Cards, File Upload and Pagination, Measured",
+      "start": 191,
+      "end": 195,
+      "topics": [
+        "link",
+        "button",
+        "ARIA",
+        "input",
+        "browser",
+        "CSS",
+        "accessible name",
+        "dialog"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "17k",
+      "title": "Empty States, Measured: Nothing to Show Is Still a Screen",
+      "start": 196,
+      "end": 202,
+      "topics": [
+        "state",
+        "focus",
+        "button",
+        "keyboard",
+        "search",
+        "WCAG",
+        "heading",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "5b",
+      "title": "Structure You Can Test: Titles, Headings, Landmarks and Route Changes",
+      "start": 204,
+      "end": 209,
+      "topics": [
+        "heading",
+        "link",
+        "navigation",
+        "ARIA",
+        "label",
+        "focus",
+        "screen reader",
+        "keyboard"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "6b",
+      "title": "Navigation Menus, Measured: Hover, Keyboard and the 8-Pixel Gap",
+      "start": 210,
+      "end": 214,
+      "topics": [
+        "focus",
+        "menu",
+        "button",
+        "ARIA",
+        "pointer",
+        "navigation",
+        "keyboard",
+        "link"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "7b",
+      "title": "The Mobile Viewport, Measured",
+      "start": 215,
+      "end": 220,
+      "topics": [
+        "viewport",
+        "scroll",
+        "overflow",
+        "pointer",
+        "browser",
+        "input",
+        "mobile",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "8b",
+      "title": "Search That Keeps Up: Debounce, Stale Results and the Back Button",
+      "start": 221,
+      "end": 227,
+      "topics": [
+        "search",
+        "field",
+        "button",
+        "browser",
+        "input",
+        "error",
+        "screen reader"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "13b",
+      "title": "Status Messages and Toasts, Measured",
+      "start": 228,
+      "end": 233,
+      "topics": [
+        "focus",
+        "button",
+        "error",
+        "screen reader",
+        "ARIA",
+        "announcement",
+        "browser",
+        "keyboard"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "13c",
+      "title": "Loading, Empty, Offline and Not-Found States, Measured",
+      "start": 234,
+      "end": 238,
+      "topics": [
+        "state",
+        "offline",
+        "layout",
+        "browser",
+        "ARIA",
+        "error",
+        "link",
+        "search"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "14b",
+      "title": "Forms That Recover: The Error Flow, Tested",
+      "start": 239,
+      "end": 243,
+      "topics": [
+        "error",
+        "field",
+        "form",
+        "focus",
+        "link",
+        "input",
+        "browser",
+        "label"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "14c",
+      "title": "Native Inputs, Measured: What type=\"email\", type=\"number\" and :invalid Actually Do",
+      "start": 244,
+      "end": 249,
+      "topics": [
+        "field",
+        "button",
+        "form",
+        "input",
+        "error",
+        "browser",
+        "keyboard",
+        "validation"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "14d",
+      "title": "Dates and Times, Measured: The Day That Moves and the Field That Empties",
+      "start": 250,
+      "end": 257,
+      "topics": [
+        "date",
+        "field",
+        "browser",
+        "input",
+        "screen reader"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "15b",
+      "title": "Saving Honestly: The Five Save States, Tested Under Failure",
+      "start": 258,
+      "end": 261,
+      "topics": [
+        "state",
+        "label",
+        "error"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "15c",
+      "title": "Sign-in, Codes and Session Expiry, Measured",
+      "start": 262,
+      "end": 268,
+      "topics": [
+        "field",
+        "form",
+        "session",
+        "browser",
+        "button",
+        "WCAG",
+        "error",
+        "token"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "18b",
+      "title": "Keyboard paths, measured: order, skip links, hidden focus and sticky headers",
+      "start": 269,
+      "end": 276,
+      "topics": [
+        "focus",
+        "link",
+        "keyboard",
+        "ARIA",
+        "button",
+        "scroll",
+        "dialog",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "18c",
+      "title": "Speaking to the Page, Measured: Voice Control and \"Label in Name\"",
+      "start": 277,
+      "end": 283,
+      "topics": [
+        "label",
+        "button",
+        "ARIA",
+        "field",
+        "link",
+        "menu",
+        "search",
+        "visible label"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "19b",
+      "title": "Data tables, measured: wide tables on narrow screens, keyboard scrolling and numbers that line up",
+      "start": 284,
+      "end": 290,
+      "topics": [
+        "table",
+        "scroll",
+        "font",
+        "ARIA",
+        "link",
+        "keyboard",
+        "label",
+        "button"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "25b",
+      "title": "Honest Influence: What Persuasion Research Actually Supports",
+      "start": 291,
+      "end": 295,
+      "topics": [
+        "evidence",
+        "form",
+        "menu"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "26b",
+      "title": "Motion that respects people, measured",
+      "start": 296,
+      "end": 307,
+      "topics": [
+        "motion",
+        "animation",
+        "scroll",
+        "CSS",
+        "browser",
+        "focus",
+        "WCAG",
+        "layout"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "29b",
+      "title": "The Web Platform, Dated: What You Can Use, and a Linter That Says When",
+      "start": 308,
+      "end": 314,
+      "topics": [
+        "browser",
+        "baseline",
+        "date",
+        "CSS",
+        "color",
+        "contrast",
+        "experiment",
+        "scroll"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "32b",
+      "title": "Speed and Stability, Measured: The Three Core Web Vitals in Practice",
+      "start": 315,
+      "end": 318,
+      "topics": [
+        "layout",
+        "CSS",
+        "field",
+        "mobile",
+        "font",
+        "input"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "32c",
+      "title": "Images that fit: srcset, sizes and lazy loading, measured",
+      "start": 319,
+      "end": 323,
+      "topics": [
+        "layout",
+        "browser",
+        "CSS",
+        "viewport",
+        "button",
+        "link",
+        "scroll",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "32d",
+      "title": "Print and Save as PDF, Measured",
+      "start": 324,
+      "end": 328,
+      "topics": [
+        "print",
+        "link",
+        "browser",
+        "heading",
+        "privacy",
+        "color",
+        "button",
+        "date"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "32e",
+      "title": "Rendering Strategies, Measured: The Page That Looks Ready and Is Not",
+      "start": 329,
+      "end": 334,
+      "topics": [
+        "button",
+        "form",
+        "disabled",
+        "search",
+        "browser",
+        "link",
+        "state"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "32f",
+      "title": "The Slow Phone, Measured: Twenty-Five Pages on a Bad Connection",
+      "start": 335,
+      "end": 340,
+      "topics": [
+        "browser",
+        "comparison",
+        "font",
+        "icon",
+        "table",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "33b",
+      "title": "Frontend Security, Measured: Where Untrusted Text Becomes Code",
+      "start": 341,
+      "end": 344,
+      "topics": [
+        "input",
+        "baseline",
+        "browser",
+        "focus"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "33c",
+      "title": "Releasing, Rolling Back and Handing Over, Measured",
+      "start": 345,
+      "end": 348,
+      "topics": [
+        "rollback",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "34b",
+      "title": "Text in Every Language: Direction, Expansion and Line Breaking, Measured",
+      "start": 349,
+      "end": 354,
+      "topics": [
+        "label",
+        "icon",
+        "overflow",
+        "CSS",
+        "button",
+        "browser",
+        "field",
+        "color"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "36b",
+      "title": "Streaming Chat, Measured: Scroll Position, Announcements and Control",
+      "start": 356,
+      "end": 360,
+      "topics": [
+        "scroll",
+        "overflow",
+        "announcement",
+        "focus",
+        "ARIA",
+        "CSS",
+        "input",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "37b",
+      "title": "Checkout, Measured: Double Charges, Money Math and the Card-Number Caret",
+      "start": 361,
+      "end": 367,
+      "topics": [
+        "button",
+        "disabled",
+        "checkout",
+        "field",
+        "ARIA",
+        "form",
+        "browser",
+        "input"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "38b",
+      "title": "Chart Colors for Every Eye: Palettes Checked Under Simulated Color-Vision Deficiency",
+      "start": 368,
+      "end": 372,
+      "topics": [
+        "color",
+        "chart",
+        "label",
+        "print",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "38c",
+      "title": "Charts That Do Not Lie, Measured",
+      "start": 373,
+      "end": 376,
+      "topics": [
+        "chart",
+        "state",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "21b",
+      "title": "Accessibility Law, Dated: What Applies, From When, and to Which Standard",
+      "start": 378,
+      "end": 385,
+      "topics": [
+        "WCAG",
+        "date",
+        "state",
+        "accessibility",
+        "evidence",
+        "table",
+        "mobile"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "22b",
+      "title": "Words, Measured: What a Script Can and Cannot Tell You About Interface Text",
+      "start": 386,
+      "end": 391,
+      "topics": [
+        "error",
+        "label",
+        "field",
+        "button",
+        "input",
+        "form",
+        "heuristic",
+        "session"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "23b",
+      "title": "Research Numbers: How Many People, How Sure, and What a Score Means",
+      "start": 392,
+      "end": 397,
+      "topics": [
+        "state",
+        "testing",
+        "evidence",
+        "keyboard",
+        "session",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "24b",
+      "title": "Heuristic Review With Tests Attached",
+      "start": 398,
+      "end": 406,
+      "topics": [
+        "heuristic",
+        "error",
+        "evidence",
+        "field",
+        "token",
+        "focus",
+        "label",
+        "link"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "4b",
+      "title": "Different Minds and Bodies, Measured: One Page, Eight People",
+      "start": 408,
+      "end": 415,
+      "topics": [
+        "color",
+        "spacing",
+        "button",
+        "WCAG",
+        "contrast",
+        "link",
+        "browser",
+        "motion"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "2b",
+      "title": "The Visual Field, Measured: Where a Message Lands Relative to the Eye",
+      "start": 416,
+      "end": 420,
+      "topics": [
+        "field",
+        "error",
+        "CSS",
+        "motion",
+        "button",
+        "focus",
+        "label",
+        "viewport"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "2c",
+      "title": "Reading, Scrolling and First Impressions: What the Studies Found",
+      "start": 421,
+      "end": 426,
+      "topics": [
+        "font",
+        "spacing",
+        "scroll",
+        "WCAG",
+        "accessibility",
+        "color",
+        "evidence",
+        "layout"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "3b",
+      "title": "Cognitive Load, Counted: Budgets for What a Screen Asks of the Mind",
+      "start": 427,
+      "end": 432,
+      "topics": [
+        "color",
+        "button",
+        "font",
+        "link",
+        "error",
+        "form",
+        "viewport",
+        "checkout"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "6c",
+      "title": "Pointing and Clicking, Measured: Menus, Targets and What a Click Should Do",
+      "start": 433,
+      "end": 439,
+      "topics": [
+        "menu",
+        "pointer",
+        "button",
+        "link",
+        "label",
+        "browser",
+        "keyboard",
+        "CSS"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "5c",
+      "title": "Findability: Classification, Labels and Information Scent",
+      "start": 440,
+      "end": 444,
+      "topics": [
+        "label",
+        "search",
+        "navigation",
+        "link",
+        "button",
+        "evidence",
+        "heading"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "24c",
+      "title": "Engineering the Process: Task Analysis, Keystroke Budgets and Error-Proofing",
+      "start": 445,
+      "end": 451,
+      "topics": [
+        "field",
+        "error",
+        "form",
+        "date",
+        "input",
+        "keyboard",
+        "browser",
+        "button"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "25c",
+      "title": "Influence After the Replication Crisis, and a Scanner for Dark Patterns",
+      "start": 452,
+      "end": 460,
+      "topics": [
+        "label",
+        "button",
+        "contrast",
+        "menu",
+        "evidence",
+        "table"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "20b",
+      "title": "What Automation Catches: axe-core and a Pixel Critic Against 24 Planted Defects",
+      "start": 462,
+      "end": 467,
+      "topics": [
+        "focus",
+        "label",
+        "link",
+        "motion",
+        "ARIA",
+        "button",
+        "color",
+        "field"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "34c",
+      "title": "Testing Frontends, Measured: What Each Kind of Test Catches",
+      "start": 468,
+      "end": 473,
+      "topics": [
+        "browser",
+        "button",
+        "field",
+        "focus",
+        "testing",
+        "label",
+        "state",
+        "accessibility"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "34d",
+      "title": "Checking the Checkers: Planted Faults for the Explorer and the Token Check",
+      "start": 474,
+      "end": 480,
+      "topics": [
+        "token",
+        "form",
+        "menu",
+        "color",
+        "experiment",
+        "CSS",
+        "button",
+        "focus"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39b",
+      "title": "Closing the Gap: Why LLM Frontends Look Generic, and a Testable Plan for Focus",
+      "start": 481,
+      "end": 492,
+      "topics": [
+        "focus",
+        "evidence",
+        "contrast",
+        "color",
+        "label",
+        "state",
+        "browser",
+        "button"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39c",
+      "title": "A critic that measures: specs F1 and F2, built and tested",
+      "start": 493,
+      "end": 506,
+      "topics": [
+        "focus",
+        "color",
+        "button",
+        "field",
+        "link",
+        "contrast",
+        "CSS",
+        "overflow"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39d",
+      "title": "The North Star Gate, and a Controlled Test of the Book's Rules",
+      "start": 507,
+      "end": 525,
+      "topics": [
+        "focus",
+        "error",
+        "field",
+        "color",
+        "font",
+        "form",
+        "CSS",
+        "link"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39e",
+      "title": "Distinctiveness, Tested: Six More Builders and a Brand Brief",
+      "start": 526,
+      "end": 536,
+      "topics": [
+        "color",
+        "experiment",
+        "CSS",
+        "field",
+        "form",
+        "session",
+        "focus",
+        "input"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39f",
+      "title": "The Road to the North Star: A Research-Based Plan for Focus",
+      "start": 537,
+      "end": 550,
+      "topics": [
+        "focus",
+        "token",
+        "experiment",
+        "color",
+        "comparison",
+        "evidence",
+        "spacing",
+        "field"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39g",
+      "title": "A Simulated Blind Comparison: Generated Pages Against Free Human Templates",
+      "start": 551,
+      "end": 564,
+      "topics": [
+        "form",
+        "experiment",
+        "button",
+        "comparison",
+        "field",
+        "session",
+        "menu",
+        "focus"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39h",
+      "title": "The Human Comparison, Designed: Protocol, Cost and the $0 Version",
+      "start": 565,
+      "end": 570,
+      "topics": [
+        "focus",
+        "comparison",
+        "state"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39i",
+      "title": "Can the AI Judges Be Trusted? A Calibration Test",
+      "start": 571,
+      "end": 581,
+      "topics": [
+        "experiment",
+        "form",
+        "button",
+        "label",
+        "comparison",
+        "evidence",
+        "keyboard",
+        "session"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39j",
+      "title": "The AI Judges Against Real Votes",
+      "start": 582,
+      "end": 585,
+      "topics": [
+        "vote",
+        "scroll",
+        "session",
+        "evidence",
+        "experiment"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39k",
+      "title": "What Visitors Chose, Measured on 2,127 Real Votes",
+      "start": 586,
+      "end": 590,
+      "topics": [
+        "spacing",
+        "vote",
+        "CSS",
+        "focus",
+        "grid",
+        "animation",
+        "font",
+        "icon"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39l",
+      "title": "Tracing What Human Developers Do",
+      "start": 591,
+      "end": 594,
+      "topics": [
+        "spacing",
+        "revision",
+        "token",
+        "state"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "39m",
+      "title": "The Revision Pass, Tested",
+      "start": 595,
+      "end": 599,
+      "topics": [
+        "revision",
+        "session",
+        "animation",
+        "contrast",
+        "overflow",
+        "CSS",
+        "error",
+        "spacing"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "41b",
+      "title": "One Page That Passes: A Reference Checkout, Built and Measured",
+      "start": 600,
+      "end": 609,
+      "topics": [
+        "error",
+        "font",
+        "field",
+        "color",
+        "ARIA",
+        "focus",
+        "label",
+        "input"
+      ]
+    },
+    {
+      "kind": "Chapter",
+      "id": "41c",
+      "title": "Page Templates: Twelve Kinds of Page, Specified and Gated",
+      "start": 610,
+      "end": 616,
+      "topics": [
+        "table",
+        "error",
+        "scroll",
+        "search",
+        "CSS",
+        "chart",
+        "checkout",
+        "color"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "2",
+      "title": "Review of the source files uploaded to the PDFs project",
+      "start": 618,
+      "end": 625,
+      "topics": [
+        "button",
+        "error",
+        "evidence",
+        "ARIA",
+        "CSS",
+        "color",
+        "navigation",
+        "token"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "3",
+      "title": "Perception, cognition and the laws behind intuitive interfaces",
+      "start": 626,
+      "end": 632,
+      "topics": [
+        "color",
+        "WCAG",
+        "label",
+        "form",
+        "cognition",
+        "icon",
+        "spacing",
+        "button"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "4",
+      "title": "Information architecture, navigation and wayfinding",
+      "start": 633,
+      "end": 639,
+      "topics": [
+        "link",
+        "label",
+        "navigation",
+        "menu",
+        "search",
+        "ARIA",
+        "WCAG",
+        "heading"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "5",
+      "title": "Accessibility: WCAG, ARIA, testing and the law",
+      "start": 640,
+      "end": 648,
+      "topics": [
+        "WCAG",
+        "ARIA",
+        "focus",
+        "accessibility",
+        "button",
+        "input",
+        "keyboard",
+        "link"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "6",
+      "title": "Visual design: typography, color, space, layout and finish",
+      "start": 649,
+      "end": 654,
+      "topics": [
+        "color",
+        "font",
+        "layout",
+        "WCAG",
+        "contrast",
+        "heading",
+        "icon",
+        "typography"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "7",
+      "title": "Design systems, design tokens and component contracts",
+      "start": 655,
+      "end": 659,
+      "topics": [
+        "token",
+        "color",
+        "button",
+        "ARIA",
+        "focus",
+        "disabled",
+        "CSS",
+        "state"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "8",
+      "title": "Interaction design: states, feedback, forms, errors, saving and motion",
+      "start": 660,
+      "end": 666,
+      "topics": [
+        "error",
+        "motion",
+        "field",
+        "state",
+        "WCAG",
+        "feedback",
+        "focus",
+        "form"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "9",
+      "title": "Frontend engineering: the 2026 web platform, CSS, architecture, performance and security",
+      "start": 667,
+      "end": 672,
+      "topics": [
+        "CSS",
+        "baseline",
+        "state",
+        "performance",
+        "color",
+        "testing",
+        "token",
+        "validation"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "10",
+      "title": "UX writing, usability heuristics, research methods, measurement and ethics",
+      "start": 673,
+      "end": 678,
+      "topics": [
+        "heuristic",
+        "error",
+        "accessibility",
+        "dialog",
+        "evidence",
+        "form",
+        "state"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "11",
+      "title": "Building frontends with AI agents, plus master checklists",
+      "start": 679,
+      "end": 684,
+      "topics": [
+        "state",
+        "error",
+        "motion",
+        "contrast",
+        "link",
+        "token",
+        "WCAG",
+        "evidence"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "12",
+      "title": "Mobile, Native and Adaptive Navigation",
+      "start": 685,
+      "end": 690,
+      "topics": [
+        "navigation",
+        "link",
+        "button",
+        "menu",
+        "icon",
+        "label",
+        "ARIA",
+        "mobile"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "13",
+      "title": "AI Interface UX",
+      "start": 691,
+      "end": 696,
+      "topics": [
+        "button",
+        "label",
+        "ARIA",
+        "input",
+        "WCAG",
+        "link",
+        "error",
+        "focus"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "14",
+      "title": "E-commerce Checkout, Product Lists, Search and Filtering",
+      "start": 697,
+      "end": 701,
+      "topics": [
+        "checkout",
+        "field",
+        "form",
+        "search",
+        "link",
+        "button",
+        "mobile",
+        "state"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "15",
+      "title": "Data Visualization, Internationalization, Older Users, Government-Grade Forms, Permissions and Privacy",
+      "start": 702,
+      "end": 709,
+      "topics": [
+        "link",
+        "WCAG",
+        "privacy",
+        "error",
+        "form",
+        "chart",
+        "heading",
+        "browser"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "16",
+      "title": "Worked Code Examples",
+      "start": 710,
+      "end": 720,
+      "topics": [
+        "button",
+        "error",
+        "ARIA",
+        "color",
+        "form",
+        "label",
+        "state",
+        "token"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "17",
+      "title": "Review of the files Blake added on 9 December 2026",
+      "start": 721,
+      "end": 726,
+      "topics": [
+        "focus",
+        "WCAG",
+        "error",
+        "color",
+        "contrast",
+        "table",
+        "browser",
+        "button"
+      ]
+    },
+    {
+      "kind": "Reference",
+      "id": "18",
+      "title": "Review of the Grok Edition of the North Star Manual",
+      "start": 727,
+      "end": 732,
+      "topics": [
+        "focus",
+        "button",
+        "pointer",
+        "evidence",
+        "keyboard",
+        "link",
+        "WCAG",
+        "color"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "A",
+      "title": "WCAG 2.2: Every Success Criterion, With How to Test It",
+      "start": 734,
+      "end": 740,
+      "topics": [
+        "focus",
+        "WCAG",
+        "link",
+        "error",
+        "label",
+        "state",
+        "color",
+        "contrast"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "B",
+      "title": "Master Checklists",
+      "start": 741,
+      "end": 744,
+      "topics": [
+        "field",
+        "color",
+        "focus",
+        "state",
+        "error",
+        "CSS",
+        "chart",
+        "contrast"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "C",
+      "title": "The Browser Test Harness: Source and Method",
+      "start": 745,
+      "end": 921,
+      "topics": [
+        "button",
+        "color",
+        "label",
+        "focus",
+        "CSS",
+        "input",
+        "ARIA",
+        "font"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "D",
+      "title": "Glossary",
+      "start": 922,
+      "end": 931,
+      "topics": [
+        "font",
+        "CSS",
+        "browser",
+        "contrast",
+        "state",
+        "WCAG",
+        "color",
+        "focus"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "E",
+      "title": "Sources",
+      "start": 932,
+      "end": 949,
+      "topics": [
+        "CSS",
+        "accessibility",
+        "WCAG",
+        "color",
+        "baseline",
+        "focus",
+        "testing",
+        "ARIA"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "F",
+      "title": "Component Failure Catalog",
+      "start": 950,
+      "end": 961,
+      "topics": [
+        "focus",
+        "color",
+        "button",
+        "state",
+        "error",
+        "link",
+        "motion",
+        "field"
+      ]
+    },
+    {
+      "kind": "Appendix",
+      "id": "G",
+      "title": "How This Book Compares with the Other Books in the Project",
+      "start": 962,
+      "end": 1073,
+      "topics": [
+        "heading",
+        "focus",
+        "CSS",
+        "button",
+        "contrast",
+        "color",
+        "WCAG",
+        "label"
+      ]
+    }
+  ]
+}

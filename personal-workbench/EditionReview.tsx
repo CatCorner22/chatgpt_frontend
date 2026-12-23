@@ -1,0 +1,423 @@
+import { useRef, useState, type FormEvent } from "react";
+import EditionGuide from "./EditionGuide";
+import captureScript from "./capture-preview.mjs?raw";
+import {
+  applyCapture,
+  assess,
+  checks,
+  includedChecks,
+  newReview,
+  phases,
+  readCapture,
+  validWidth,
+  viewports,
+  type Check,
+  type Observation,
+  type Phase,
+  type Viewport,
+} from "./review-model";
+import {
+  archiveAttempt,
+  hasRevision,
+  restoreSession,
+  sessionFor,
+  storageKey,
+  type Session,
+} from "./review-session";
+import "./edition.css";
+
+const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+function download(name: string, body: string, type: string) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+function readSaved() {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(storageKey);
+    return { raw, session: raw ? restoreSession(raw) : null, notice: "" };
+  } catch {
+    return {
+      raw,
+      session: null,
+      notice:
+        "The saved review is unavailable. You can start a new review or export your work as JSON.",
+    };
+  }
+}
+function ReviewForm({
+  start,
+}: {
+  start: (task: string, phone: number, desktop: number, recovery: boolean) => void;
+}) {
+  const [error, setError] = useState("");
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const task = String(fields.get("task") ?? "").trim();
+    const phone = Number(fields.get("phone")),
+      desktop = Number(fields.get("desktop"));
+    if (!task || !validWidth(phone) || !validWidth(desktop) || phone >= desktop) {
+      setError(
+        "Enter a task and two widths from 240 to 3840 pixels. The phone width must be smaller.",
+      );
+      return;
+    }
+    start(task, phone, desktop, fields.has("recovery"));
+  }
+  return (
+    <form onSubmit={submit} className="review-start">
+      <label>
+        Task to repeat
+        <input
+          required
+          name="task"
+          maxLength={240}
+          placeholder="Submit the form, correct an error, and see confirmation"
+        />
+      </label>
+      <div className="review-pair">
+        {viewports.map((v) => (
+          <label key={v}>
+            {title(v)} width (CSS px)
+            <input
+              type="number"
+              name={v}
+              required
+              min={240}
+              max={3840}
+              defaultValue={v === "phone" ? 375 : 1280}
+            />
+          </label>
+        ))}
+      </div>
+      <label className="review-check">
+        <input type="checkbox" name="recovery" defaultChecked /> Include error recovery for this
+        task
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button className="review-primary" type="submit">
+        Start review
+      </button>
+    </form>
+  );
+}
+export default function EditionReview() {
+  const [initial] = useState(readSaved);
+  const [session, setSession] = useState<Session | null>(initial.session);
+  const [notice, setNotice] = useState(initial.notice);
+  const [storageNotice, setStorageNotice] = useState("");
+  const [replace, setReplace] = useState(false);
+  const [capturePhase, setCapturePhase] = useState<Phase>("baseline");
+  const stored = useRef(initial.raw);
+  const active = useRef(session);
+  const readJob = useRef(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const review = session?.review;
+  const result = review ? assess(review) : null;
+  function save(next: Session) {
+    active.current = next;
+    setSession(next);
+    try {
+      if (localStorage.getItem(storageKey) !== stored.current) throw new Error("conflict");
+      const raw = JSON.stringify(next);
+      localStorage.setItem(storageKey, raw);
+      stored.current = raw;
+      setStorageNotice("");
+    } catch (err) {
+      setStorageNotice(
+        err instanceof Error && err.message === "conflict"
+          ? "Another tab changed the saved review. Download this tab’s JSON before reloading."
+          : "Browser storage is unavailable. Download the JSON to keep this review.",
+      );
+    }
+  }
+  function setObservation(v: Viewport, phase: Phase, key: Check | "notes", value: string) {
+    if (!session || !review) return;
+    const pair = review.observations[v],
+      old = pair[phase];
+    const updated =
+      key === "notes"
+        ? { ...old, notes: value }
+        : {
+            ...old,
+            measured: key === "errors" || key === "overflow" ? null : old.measured,
+            results: { ...old.results, [key]: value as Observation },
+          };
+    save({
+      ...session,
+      review: {
+        ...review,
+        observations: { ...review.observations, [v]: { ...pair, [phase]: updated } },
+      },
+    });
+    setNotice("");
+  }
+  async function importCapture(file: File | undefined, phase: Phase) {
+    const job = ++readJob.current;
+    if (!session || !file) return;
+    try {
+      if (file.size > 64 * 1024) throw new Error("Choose a Focus capture smaller than 64 KB.");
+      const samples = readCapture(JSON.parse(await file.text()), session.review);
+      if (job !== readJob.current) return;
+      if (active.current !== session)
+        throw new Error("The review changed while the file was being read. Select it again.");
+      save({ ...session, review: applyCapture(session.review, phase, samples) });
+      setNotice("Imported " + phase + " overflow and runtime measurements at both widths.");
+    } catch (error) {
+      if (job === readJob.current)
+        setNotice(
+          error instanceof SyntaxError
+            ? "The file contains invalid JSON."
+            : error instanceof Error
+              ? error.message
+              : "Could not read the capture.",
+        );
+    }
+  }
+  function archive(promote: boolean) {
+    if (!session) return;
+    const next = archiveAttempt(session, promote, new Date().toISOString());
+    if (next === session) return;
+    save(next);
+    setNotice(
+      promote
+        ? "Recorded the attempt and promoted the revision to the next baseline."
+        : "Recorded the attempt. The original baseline is ready for a repair.",
+    );
+    heading.current?.focus();
+  }
+  return (
+    <div className="edition-layout">
+      <section className="edition-card" aria-label="Revision review" id="revision-review">
+        <h2 tabIndex={-1} ref={heading}>
+          Revision review
+        </h2>
+        <p>
+          Repeat one visitor task at the same phone and desktop widths before and after a change.
+          Record what you observe or import measurements from your local preview.
+        </p>
+        {(!session || replace) && (
+          <>
+            {replace && (
+              <p>
+                Starting a new review replaces this browser’s saved task and attempts. Download the
+                current review first to keep it.
+              </p>
+            )}
+            <ReviewForm
+              start={(task, phone, desktop, recovery) => {
+                save(sessionFor(newReview(task, phone, desktop, recovery)));
+                setReplace(false);
+                setNotice("Review started.");
+                setCapturePhase("baseline");
+                heading.current?.focus();
+              }}
+            />
+            {replace && (
+              <button type="button" onClick={() => setReplace(false)}>
+                Keep current review
+              </button>
+            )}
+          </>
+        )}
+        {session && review && result && (
+          <>
+            <div className="review-summary">
+              <h3>{review.task}</h3>
+              <p>
+                Attempt {session.history.length + 1} ·{" "}
+                {session.baselineFrom
+                  ? "Baseline from attempt " + session.baselineFrom
+                  : "Original baseline"}
+              </p>
+              <strong role="status">{result.verdict}</strong>
+              <p>
+                {result.regressed} newly failing · {result.failing} failing in revision ·{" "}
+                {result.improved} improved · {result.incomplete} of {result.pairs} comparisons
+                incomplete
+              </p>
+            </div>
+            <details className="capture-tools">
+              <summary>Measure a local preview</summary>
+              <p>
+                Capture document overflow and uncaught errors during page load in Chromium. Test the
+                keyboard path, accessible names, and recovery by using the page.
+              </p>
+              <button
+                type="button"
+                onClick={() => download("capture-preview.mjs", captureScript, "text/javascript")}
+              >
+                Download capture script
+              </button>
+              <p>
+                Place the script in your preview project. It uses Node.js and Playwright’s Chromium.
+                Run these commands from that folder, using the address of your running local
+                preview.
+              </p>
+              <pre>
+                {"npm install --no-save --package-lock=false playwright-core\nnpx playwright-core install chromium\nnode capture-preview.mjs http://localhost:5173 " +
+                  review.widths.phone +
+                  " " +
+                  review.widths.desktop +
+                  " > focus-capture.json"}
+              </pre>
+              <label>
+                Apply capture to
+                <select
+                  value={capturePhase}
+                  onChange={(e) => {
+                    readJob.current++;
+                    setCapturePhase(e.target.value as Phase);
+                  }}
+                >
+                  <option value="baseline">Baseline</option>
+                  <option value="revision">Revision</option>
+                </select>
+              </label>
+              <label>
+                Import capture JSON
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    e.currentTarget.value = "";
+                    void importCapture(file, capturePhase);
+                  }}
+                />
+              </label>
+            </details>
+            {viewports.map((v) => (
+              <fieldset className="review-device" key={v}>
+                <legend>
+                  {title(v)} · {review.widths[v]} CSS px
+                </legend>
+                <div className="review-grid">
+                  <div className="review-row review-table-heading" aria-hidden="true">
+                    <span>Check</span>
+                    <span>Baseline</span>
+                    <span>Revision</span>
+                  </div>
+                  {includedChecks(review).map((id) => (
+                    <div className="review-row" key={id}>
+                      <div>
+                        <strong>{checks[id][0]}</strong>
+                        <small>{checks[id][1]}</small>
+                      </div>
+                      {phases.map((phase) => (
+                        <label key={phase}>
+                          <span className="review-mobile-label">{title(phase)}</span>
+                          <select
+                            aria-label={[title(v), checks[id][0], title(phase)].join(" ")}
+                            value={review.observations[v][phase].results[id]}
+                            onChange={(e) => setObservation(v, phase, id, e.target.value)}
+                          >
+                            <option value="untested">Untested</option>
+                            <option value="pass">Pass</option>
+                            <option value="fail">Fail</option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                {phases.map((phase) => {
+                  const snap = review.observations[v][phase];
+                  return (
+                    <div key={phase}>
+                      {snap.measured && (
+                        <p className="edition-context">
+                          {title(phase)} capture · {snap.measured.scrollWidth}px document /{" "}
+                          {snap.measured.viewportWidth}px viewport · {snap.measured.pageErrorCount}{" "}
+                          uncaught errors
+                        </p>
+                      )}
+                      <details>
+                        <summary>{title(phase)} notes</summary>
+                        <label>
+                          {title(v)} {phase} observations
+                          <textarea
+                            maxLength={2000}
+                            value={snap.notes}
+                            onChange={(e) => setObservation(v, phase, "notes", e.target.value)}
+                          />
+                        </label>
+                      </details>
+                    </div>
+                  );
+                })}
+              </fieldset>
+            ))}
+            <div className="review-actions">
+              <button
+                type="button"
+                className="review-primary"
+                onClick={() =>
+                  download(
+                    "focus-revision-review.json",
+                    JSON.stringify(
+                      {
+                        format: "focus-review-v1",
+                        version: 1,
+                        edition: "Frontend Everything, tenth edition",
+                        review,
+                        result,
+                        baselineFrom: session.baselineFrom,
+                        history: session.history.map((a) => ({ ...a, result: assess(a.review) })),
+                      },
+                      null,
+                      2,
+                    ),
+                    "application/json",
+                  )
+                }
+              >
+                Download review JSON
+              </button>
+              <button type="button" onClick={() => archive(false)} disabled={!hasRevision(review)}>
+                Record attempt and retry
+              </button>
+              <button
+                type="button"
+                onClick={() => archive(true)}
+                disabled={!!result.failing || !!result.incomplete}
+              >
+                Use revision as next baseline
+              </button>
+            </div>
+            {session.history.length > 0 && (
+              <details>
+                <summary>Recorded attempts ({session.history.length})</summary>
+                <ol>
+                  {session.history.map((a, i) => (
+                    <li key={i}>
+                      Attempt {i + 1} · {assess(a.review).verdict} ·{" "}
+                      {new Date(a.recordedAt).toLocaleString()}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+            {!replace && (
+              <button type="button" onClick={() => setReplace(true)}>
+                Start a different task
+              </button>
+            )}
+          </>
+        )}
+        <p className="edition-context" role="status">
+          {notice}
+        </p>
+        {storageNotice && <p role="alert">{storageNotice}</p>}
+      </section>
+      <EditionGuide />
+    </div>
+  );
+}

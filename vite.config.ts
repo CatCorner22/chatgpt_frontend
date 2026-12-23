@@ -9,6 +9,17 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
+import { normalize } from "node:path";
+
+// Vite reports forward slashes even on Windows. The route generator compares
+// against native paths. Adapt its copy of the root, leaving Vite's intact.
+const mcp = mcpPlugin();
+const resolveMcp = mcp.configResolved;
+if (process.platform === "win32" && typeof resolveMcp === "function") {
+  mcp.configResolved = function (config) {
+    return resolveMcp.call(this, { ...config, root: normalize(config.root) });
+  };
+}
 
 export default defineConfig({
   tanstackStart: {
@@ -17,7 +28,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: [mcp],
     // The independently installable kit shares the app’s schema runtime in the bundled Review Room.
     resolve: { dedupe: ["zod"] },
     // This checkout is the Sites edition; portable archives retain their own configuration.

@@ -3,12 +3,15 @@ import { ArrowRight, CircleCheck, ScanEye, CircleAlert, PanelsTopLeft } from "lu
 import { fits, type Report } from "./starter-check";
 import { DesignComparison } from "./DesignComparison";
 import { DirectoryImport } from "./DirectoryImport";
+import { Appearance, LiveDraft, PlanTools } from "./DesignDesk";
+import { SaveProject } from "./ProjectFiles";
+import { LayoutReview } from "./LayoutReview";
+import type { HistoryButtons } from "./plans";
 import { entryLimit } from "./directory-import";
 import { useStarterReport } from "./use-starter-report";
 import { downloadBlob } from "@/lib/download-blob";
 import {
   buildStarter,
-  colors,
   designOf,
   validStarter,
   primaryAction,
@@ -16,7 +19,7 @@ import {
   type Kind,
 } from "./starter";
 
-import { choices, saveStarter, stops, type Walk, type Stop, type Project } from "./walk";
+import { choices, stops, type Walk, type Stop, type Project } from "./walk";
 export function ProjectChoice({ choose }: { choose: (project: Project) => void }) {
   return (
     <div className="project-choices">
@@ -86,97 +89,94 @@ export function StarterEditor({
   draft,
   change,
   preview,
+  storageIssue,
+  history,
 }: {
   kind: Kind;
   draft: Starter;
-  change: (value: Starter) => void;
+  change: (value: Starter, typing?: string) => void;
+  history: HistoryButtons;
+  storageIssue: boolean;
   preview: () => void;
 }) {
   const app = kind === "app";
   const directory = kind === "directory";
   const [error, setError] = useState("");
-  const [storageIssue, setStorageIssue] = useState(false);
-  function update(patch: Partial<Starter>) {
+  function update(patch: Partial<Starter>, typing?: string) {
     const next = { ...draft, ...patch };
-    change(next);
+    change(next, typing);
     setError("");
-    setStorageIssue(!saveStarter(kind, next));
   }
   return (
-    <section className="starter-plan edition-card">
-      <h2>
-        {directory ? "Plan your directory" : app ? "Plan your checklist" : "Plan your website"}
-      </h2>
-      <p>
-        Replace the example with your own words.{" "}
-        {storageIssue ? "Download a copy before reloading." : "Your edits stay in this tab."}
-      </p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!validStarter(draft)) {
-            setError("Enter a title, a description, and at least one line of content.");
-            return;
-          }
-          preview();
-        }}
-      >
-        <label>
-          {directory ? "Directory name" : app ? "App name" : "Website name"}
-          <input
-            required
-            maxLength={100}
-            value={draft.title}
-            onChange={(e) => update({ title: e.target.value })}
-          />
-        </label>
-        <label>
-          Short description
-          <textarea
-            rows={2}
-            required
-            maxLength={450}
-            value={draft.summary}
-            onChange={(e) => update({ summary: e.target.value })}
-          />
-        </label>
-        <label>
-          {directory ? "Directory entries" : app ? "Checklist items" : "Page details"}
-          <small>
-            {directory
-              ? "Enter one entry per line. Use Name | Category | Details or just a name."
-              : app
-                ? "Enter one item per line."
-                : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
-          </small>
-          <textarea
-            rows={6}
-            required
-            maxLength={entryLimit}
-            value={draft.entries}
-            onChange={(e) => update({ entries: e.target.value })}
-          />
-        </label>
-        {directory && (
-          <DirectoryImport entries={draft.entries} update={(entries) => update({ entries })} />
-        )}
-        <label>
-          Color palette
-          <select
-            value={draft.color}
-            onChange={(e) => update({ color: e.target.value as Starter["color"] })}
-          >
-            {Object.keys(colors).map((color) => (
-              <option key={color}>{color}</option>
-            ))}
-          </select>
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" className="review-primary">
-          Preview {kind}
-        </button>
-      </form>
-    </section>
+    <div className="design-desk">
+      <section className="starter-plan edition-card">
+        <h2>
+          {directory ? "Plan your directory" : app ? "Plan your checklist" : "Plan your website"}
+        </h2>
+        <PlanTools kind={kind} draft={draft} history={history} />
+        <p className="save-hint" role={storageIssue ? "alert" : undefined}>
+          {storageIssue
+            ? "Tab storage is unavailable. Download a copy before reloading."
+            : "Save a project file to edit again after closing this tab."}
+        </p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!validStarter(draft)) {
+              setError("Enter a title, a description, and at least one line of content.");
+              return;
+            }
+            preview();
+          }}
+        >
+          <label>
+            {directory ? "Directory name" : app ? "App name" : "Website name"}
+            <input
+              required
+              maxLength={100}
+              value={draft.title}
+              onChange={(e) => update({ title: e.target.value }, "title")}
+            />
+          </label>
+          <label>
+            Short description
+            <textarea
+              rows={2}
+              required
+              maxLength={450}
+              value={draft.summary}
+              onChange={(e) => update({ summary: e.target.value }, "summary")}
+            />
+          </label>
+          <label>
+            {directory ? "Directory entries" : app ? "Checklist items" : "Page details"}
+            <small>
+              {directory
+                ? "Enter one entry per line. Use Name | Category | Details or just a name."
+                : app
+                  ? "Enter one item per line."
+                  : "Enter one topic per line. Separate a heading and its answer with | to make a section that opens and closes."}
+            </small>
+            <textarea
+              rows={6}
+              required
+              maxLength={entryLimit}
+              value={draft.entries}
+              onChange={(e) => update({ entries: e.target.value }, "entries")}
+            />
+          </label>
+          {directory && (
+            <DirectoryImport entries={draft.entries} update={(entries) => update({ entries })} />
+          )}
+          <Appearance draft={draft} update={update} />
+          {error && !validStarter(draft) && <p role="alert">{error}</p>}
+          <button type="submit" className="review-primary">
+            Preview {kind}
+          </button>
+        </form>
+      </section>
+      <LiveDraft draft={draft} kind={kind} />
+    </div>
   );
 }
 
@@ -328,6 +328,7 @@ export function StarterPreview({
   kind,
   draft,
   change,
+  storageIssue,
   selectedRepair,
   selectRepair,
   go,
@@ -335,6 +336,7 @@ export function StarterPreview({
   kind: Kind;
   draft: Starter;
   change: (draft: Starter) => void;
+  storageIssue: boolean;
   selectedRepair: string | null;
   selectRepair: (html: string | null) => void;
   go: (stop: Stop) => void;
@@ -342,7 +344,9 @@ export function StarterPreview({
   const [view, setView] = useState("full");
   const { report, retry } = useStarterReport(kind, draft);
   const [comparing, setComparing] = useState(false);
-  const [storageIssue, setStorageIssue] = useState(false);
+  const [exploring, setExploring] = useState(false);
+  const explore = useRef<HTMLButtonElement>(null);
+  const explored = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useLayoutEffect(() => {
@@ -352,10 +356,15 @@ export function StarterPreview({
     }
   }, [comparing]);
   const design = designOf(draft);
+  useLayoutEffect(() => {
+    if (!exploring && explored.current) {
+      explored.current = false;
+      explore.current?.focus();
+    }
+  }, [exploring]);
   function close(next?: Starter) {
     if (next) {
       change(next);
-      setStorageIssue(!saveStarter(kind, next));
     }
     returning.current = true;
     setComparing(false);
@@ -378,7 +387,23 @@ export function StarterPreview({
           close={close}
         />
       )}
-      <div hidden={comparing}>
+      {exploring && report && report !== "failed" && (
+        <LayoutReview
+          kind={kind}
+          draft={draft}
+          current={report}
+          repaired={selectedRepair !== null}
+          close={(trial) => {
+            if (trial) {
+              change(trial.draft);
+              if (trial.repaired && trial.report.repair) selectRepair(trial.report.repair.html);
+            }
+            explored.current = true;
+            setExploring(false);
+          }}
+        />
+      )}
+      <div hidden={comparing || exploring}>
         <div className="design-bar">
           <div>
             <h2>Try your {kind}</h2>
@@ -387,15 +412,27 @@ export function StarterPreview({
               {design} · {draft.color}
             </span>
           </div>
-          <button
-            type="button"
-            className="compare-launch"
-            ref={trigger}
-            onClick={() => setComparing(true)}
-          >
-            <PanelsTopLeft size={18} aria-hidden />
-            Compare designs
-          </button>
+          <div className="file-tools">
+            <button
+              type="button"
+              ref={explore}
+              aria-disabled={!report || report === "failed" || !html}
+              onClick={() => {
+                if (report && report !== "failed" && html) setExploring(true);
+              }}
+            >
+              Explore layouts
+            </button>
+            <button
+              type="button"
+              className="compare-launch"
+              ref={trigger}
+              onClick={() => setComparing(true)}
+            >
+              <PanelsTopLeft size={18} aria-hidden />
+              Compare designs
+            </button>
+          </div>
         </div>
         {storageIssue && (
           <p role="alert">
@@ -433,6 +470,7 @@ export function StarterPreview({
           <button type="button" onClick={() => go("plan")}>
             Edit plan
           </button>
+          <SaveProject draft={draft} kind={kind} />
           <button
             type="button"
             className="review-primary"
@@ -460,6 +498,7 @@ export function StarterPreview({
               sandbox="allow-scripts allow-forms"
               srcDoc={html}
               className={view}
+              data-layout={draft.layout}
             />
           </div>
         )}

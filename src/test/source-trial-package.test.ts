@@ -122,7 +122,15 @@ function verify(bundle: string, project: string, direction = "before") {
 function applyOwnedFixturePatch(bundle: string, project: string, patch: string, check = false) {
   return spawnSync(
     "git",
-    ["-C", project, "apply", ...(check ? ["--check"] : []), join(bundle, patch)],
+    [
+      "-C",
+      project,
+      "-c",
+      "core.autocrlf=false",
+      "apply",
+      ...(check ? ["--check"] : []),
+      join(bundle, patch),
+    ],
     {
       encoding: "utf8",
       timeout: 10_000,

@@ -3,9 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ComponentType } from "react";
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { contrast, normalizeTokens } from "@/lib/design";
@@ -59,9 +58,19 @@ await build({
 `;
 
 async function temporary(label: string) {
-  const directory = await mkdtemp(join(tmpdir(), `focus-owned-source-${label}-`));
+  // Node resolves the fixture's dependencies through its parent directory.
+  // This works on Windows without creating a privileged node_modules symlink.
+  const scratch = join(workspace, "artifacts");
+  await mkdir(scratch, { recursive: true });
+  const directory = await mkdtemp(join(scratch, `focus-owned-source-${label}-`));
   directories.push(directory);
   return directory;
+}
+
+async function initByteExactRepository(cwd: string) {
+  const options = { cwd, env: isolatedChildEnv() };
+  await exec("git", ["init", "--quiet"], options);
+  await exec("git", ["config", "--local", "core.autocrlf", "false"], options);
 }
 
 async function writeSources(directory: string, files: SourceTrialFile[]) {
@@ -89,7 +98,6 @@ async function buildFixture(kind: "before" | "after" | "restored", files: Source
     join(directory, "src/Booking.module.css.d.ts"),
     await readFile(join(fixtureRoot, "Booking.module.css.d.ts")),
   );
-  await symlink(resolve(workspace, "node_modules"), join(directory, "node_modules"), "dir");
   await exec(
     process.execPath,
     [
@@ -173,7 +181,7 @@ beforeAll(async () => {
   // Compile the actual disk states produced by Git, including selective recovery.
   const project = await temporary("lifecycle");
   await writeSources(project, original);
-  await exec("git", ["init", "--quiet"], { cwd: project, env: isolatedChildEnv() });
+  await initByteExactRepository(project);
   await writeFile(join(project, "forward.patch"), prepared.patch);
   await writeFile(join(project, "inverse.patch"), prepared.inversePatch);
   builds = [await buildFixture("before", await readSources(project))];
@@ -349,7 +357,7 @@ describe("owned React/Vite source-trial proof", () => {
     const directory = await temporary("git");
     await writeSources(directory, original);
     await writeFile(join(directory, "support-notes.txt"), "Original support notes.\n");
-    await exec("git", ["init", "--quiet"], { cwd: directory, env: isolatedChildEnv() });
+    await initByteExactRepository(directory);
     const forward = join(directory, "forward.patch"),
       inverse = join(directory, "inverse.patch");
     await writeFile(forward, prepared.patch);

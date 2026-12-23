@@ -283,9 +283,11 @@ function prepare(args) {
   );
   const [sourcePath, baseBranch, base, newPath] = args;
   validateBase(baseBranch, base);
-  const source = realpathSync(sourcePath);
+  // Git for Windows can return the on-disk capitalization even when the
+  // caller used an alias or different case. Resolve both paths identically.
+  const source = realpathSync.native(sourcePath);
   ensure(
-    realpathSync(
+    realpathSync.native(
       txt(git(source, ["rev-parse", "--show-toplevel"], "Choose a local Git checkout.")),
     ) === source,
     "Choose the root of the local Git checkout.",
@@ -300,7 +302,7 @@ function prepare(args) {
     ),
   );
   const destination = resolve(newPath);
-  const trial = join(realpathSync(dirname(destination)), basename(destination));
+  const trial = join(realpathSync.native(dirname(destination)), basename(destination));
   ensure(
     !contains(source, trial) && !contains(bundle, trial),
     "Choose an unused directory outside the source checkout and the proposal.",

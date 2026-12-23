@@ -79,6 +79,12 @@ async function extractReceived(bytes, digest, root) {
 }
 
 function run(exe, args, cwd) {
+  // Windows distributes npm as a command file. Invoke its JS entry point
+  // through the active Node installation without running a command shell.
+  if (process.platform === "win32" && exe === "npm") {
+    const cli = join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
+    return run(process.execPath, [cli, ...args], cwd);
+  }
   execFileSync(exe, args, { cwd, stdio: "inherit", timeout: 180_000 });
 }
 
@@ -180,8 +186,8 @@ async function build() {
     if (group === "guided") {
       verify("before");
       const patch = join(proposal, "forward.patch");
-      run("git", ["apply", "--check", patch], app);
-      run("git", ["apply", patch], app);
+      run("git", ["-c", "core.autocrlf=false", "apply", "--check", patch], app);
+      run("git", ["-c", "core.autocrlf=false", "apply", patch], app);
       verify("after");
     }
     let tree;

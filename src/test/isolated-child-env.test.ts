@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -25,12 +25,11 @@ it("keeps Git initialization in the intended fixture despite inherited repositor
     };
     const safe = isolatedChildEnv(inherited);
     execFileSync("git", ["init", "--quiet", intended], { env: safe });
-    expect(
-      execFileSync("git", ["-C", intended, "rev-parse", "--absolute-git-dir"], {
-        env: safe,
-        encoding: "utf8",
-      }).trim(),
-    ).toBe(join(intended, ".git"));
+    const actual = execFileSync("git", ["-C", intended, "rev-parse", "--absolute-git-dir"], {
+      env: safe,
+      encoding: "utf8",
+    }).trim();
+    expect(realpathSync.native(actual)).toBe(realpathSync.native(join(intended, ".git")));
     expect(readFileSync(join(external, ".git/config"))).toEqual(config);
     expect(Object.keys(safe).some((key) => key.startsWith("GIT_"))).toBe(false);
     expect(safe["NODE_OPTIONS"]).toBeUndefined();

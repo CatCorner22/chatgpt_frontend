@@ -9,6 +9,7 @@ import { chromium } from "playwright-core";
 import { checkDownloadedTask } from "./keyboard-smoke.mjs";
 import { checkDesigns } from "./design-smoke.mjs";
 import { checkDirectory } from "./directory-smoke.mjs";
+import { checkProjects } from "./project-smoke.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const url = pathToFileURL(
@@ -18,6 +19,15 @@ const scratch = await mkdtemp(join(tmpdir(), "focus-personal-"));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   headless: true,
+  proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1,[::1]" },
+  args: [
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-sync",
+    "--disable-crash-reporter",
+    "--disable-breakpad",
+    "--no-first-run",
+  ],
 });
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -324,6 +334,7 @@ try {
   await checkDownloadedTask(browser, root, url);
   await checkDesigns(browser, url);
   await checkDirectory(browser, url);
+  await checkProjects(browser, root, url);
   console.log("Starter tasks, repair, restoration, and download checks passed.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {

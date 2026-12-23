@@ -15,6 +15,18 @@ The Garden Path shows your current step. Select a step to go back or choose **Pr
 
 For new projects, try **Full width**, **Phone**, or **Landscape** before choosing **Download HTML**. Landscape holds the preview at 600 × 360. On a narrow screen you can scroll across that preview. Switching sizes keeps your place in the running example. The download saves the same HTML as the preview. Use **Revision review** to compare two versions of a task. The review notebook is shared across paths.
 
+## Save and reopen a project
+
+Use **Save project** in Plan or Preview for a local `.focus.json` file. It saves the editable content, design, layout, and optional cover photo, including unfinished work. Return to **Project** and select **Open saved project**. Verify the project name and starter before replacing your draft. You can save the current draft first, cancel, or undo the replacement immediately in Plan. The editor keeps the latest 24 changes separately for each starter until you reload or close the tab. Successive keystrokes in a field count as one edit when less than 950 milliseconds apart.
+
+Project files contain your text and embedded photo. Keep them private. The file excludes the browser checks, temporary interactions, chosen repair, revision notes, and uploaded source files. Preview runs new checks when you reopen it. To keep the exact working page, also choose **Download HTML** after selecting your preferred version.
+
+## Shape the layout
+
+- In Plan, choose a design, color palette, and heading style. **Flow** keeps the introduction above the main content. **Split** puts the introduction alongside it on wider screens. The scaled live preview shows your draft at 1,100 or 390 CSS pixels. Open Preview to interact with it.
+- Add a JPEG, WebP, or PNG up to 10 MiB, 40 megapixels, and 16,384 pixels per side. Your browser re-encodes it locally as a JPEG with a maximum dimension of 1,600 pixels. Transparent pixels become white. The original file stays unchanged. Choose the top, center, or bottom crop, or select **Entire photo**. Describe meaningful photos and leave decorative ones blank.
+- In Preview, choose **Explore layouts** to check two layouts and three heading styles at eight sizes each. Select a row to see it before applying. Focus can suggest an option that fits more screens, preserves existing fits, and keeps the start of the list in reach. The current layout keeps your selected version. Alternatives include any verified repair. Applying an alternative reruns checks on that draft. Canceling keeps the current version intact.
+
 ## Compare designs
 
 Choose **Compare designs** in the preview of a new app or website. Classic keeps the earlier styling. Studio uses a dark background, bright controls, and a line pattern. Print uses serif headings and fine rules. All three use the same planned content, palette, and controls. Existing drafts without a saved design open in Classic.

@@ -136,7 +136,7 @@ try {
   await useLoopbackSession(page, origin, ownerId);
   await page.goto(origin.href);
   const shortcut = page.getByRole("link", { name: /Browse designer layouts/i });
-  const newGoal = page.getByRole("radio", { name: "New app or website", exact: true });
+  const newGoal = page.getByRole("radio", { name: "New website", exact: true });
   await newGoal.check();
   assert.equal(await page.getByRole("button", { name: /^Resume / }).count(), 0);
   const briefMode = page.getByRole("checkbox", { name: "Keep it brief" });

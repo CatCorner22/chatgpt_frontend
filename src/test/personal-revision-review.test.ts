@@ -45,6 +45,30 @@ describe("personal revision review", () => {
     review.observations.phone.revision.results.names = "fail";
     expect(assess(review)).toMatchObject({ verdict: "Issue remains", failing: 1, regressed: 0 });
   });
+  it("keeps new captures with the task across retries and promotions", () => {
+    const captureId = "6358fc37-9a57-4f42-af54-302fe6f95abc";
+    const review = { ...completed(), captureId };
+    const sample = (width: number) => ({
+      viewportWidth: width,
+      scrollWidth: width,
+      pageErrorCount: 0,
+    });
+    const legacy = {
+      format: "focus-preview-v1",
+      widths: review.widths,
+      measurements: { phone: sample(375), desktop: sample(1280) },
+    };
+    expect(() => readCapture(legacy, review)).toThrow(/current review/);
+    expect(() => readCapture({ ...legacy, captureId: "another" }, review)).toThrow(
+      /current review/,
+    );
+    for (const promote of [false, true]) {
+      const next = archiveAttempt(sessionFor(review), promote, "2026-12-23T12:00:00Z");
+      const saved = restoreSession(JSON.stringify(next));
+      expect(readCapture({ ...legacy, captureId }, saved.review)).toEqual(legacy.measurements);
+    }
+    expect(readCapture(legacy, completed())).toEqual(legacy.measurements);
+  });
   it("keeps the prior attempt and baseline when a failing revision needs repair", () => {
     const review = completed();
     review.observations.phone.revision.results.names = "fail";

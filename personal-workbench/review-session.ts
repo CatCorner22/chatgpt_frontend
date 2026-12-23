@@ -1,11 +1,11 @@
-import { assess, isReview, newReview, viewports, type Review } from "./review-model";
+import { assess, checkIds, isReview, newReview, viewports, type Review } from "./review-model";
 
-export type Attempt = { review: Review; recordedAt: string; baselineFrom: number | null };
-export type Session = {
+type BaselineOrigin = { baselineFrom: number | null; editedBaselineFrom?: number };
+export type Attempt = BaselineOrigin & { review: Review; recordedAt: string };
+export type Session = BaselineOrigin & {
   version: 1;
   review: Review;
   history: Attempt[];
-  baselineFrom: number | null;
 };
 export const storageKey = "focus.personal.revision-review.v1";
 export function sessionFor(review: Review): Session {
@@ -16,6 +16,39 @@ function validOrigin(value: unknown, limit: number) {
     value === null ||
     (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= limit)
   );
+}
+function validBaseline(origin: BaselineOrigin, limit: number) {
+  return (
+    validOrigin(origin.baselineFrom, limit) &&
+    (origin.editedBaselineFrom === undefined ||
+      (origin.baselineFrom === null &&
+        typeof origin.editedBaselineFrom === "number" &&
+        validOrigin(origin.editedBaselineFrom, limit)))
+  );
+}
+// An older workbench allowed edits after promotion. Preserve those observations
+// while separating the edited baseline from its original recorded revision.
+function restoreOrigin<T extends BaselineOrigin & { review: Review }>(
+  entry: T,
+  history: Attempt[],
+): T {
+  if (entry.baselineFrom === null) return entry;
+  const source = history[entry.baselineFrom - 1]!.review;
+  const matches =
+    source.captureId === entry.review.captureId &&
+    source.task === entry.review.task &&
+    viewports.every((v) => {
+      const a = source.observations[v].revision,
+        b = entry.review.observations[v].baseline;
+      return (
+        a.notes === b.notes &&
+        a.measured?.scrollWidth === b.measured?.scrollWidth &&
+        a.measured?.viewportWidth === b.measured?.viewportWidth &&
+        a.measured?.pageErrorCount === b.measured?.pageErrorCount &&
+        checkIds.every((id) => a.results[id] === b.results[id])
+      );
+    });
+  return matches ? entry : { ...entry, baselineFrom: null, editedBaselineFrom: entry.baselineFrom };
 }
 export function restoreSession(text: string): Session {
   const data = JSON.parse(text);
@@ -30,12 +63,15 @@ export function restoreSession(text: string): Session {
         isReview(attempt.review) &&
         typeof attempt.recordedAt === "string" &&
         Number.isFinite(Date.parse(attempt.recordedAt)) &&
-        validOrigin(attempt.baselineFrom, index),
+        validBaseline(attempt, index),
     ) ||
-    !validOrigin(data.baselineFrom, data.history.length)
+    !validBaseline(data, data.history.length)
   )
     throw new Error("The saved review could not be read.");
-  return data;
+  const history = (data.history as Attempt[]).map((attempt) =>
+    restoreOrigin(attempt, data.history),
+  );
+  return restoreOrigin({ ...data, history } as Session, history);
 }
 export function hasRevision(review: Review) {
   return viewports.some((v) =>
@@ -53,16 +89,24 @@ export function archiveAttempt(session: Session, promote: boolean, now: string):
     review.widths.desktop,
     review.includeRecovery,
   );
+  if (review.captureId) next.captureId = review.captureId;
   for (const v of viewports)
     next.observations[v].baseline = review.observations[v][promote ? "revision" : "baseline"];
   const history = [
     ...session.history,
-    { review, recordedAt: now, baselineFrom: session.baselineFrom },
+    {
+      review,
+      recordedAt: now,
+      baselineFrom: session.baselineFrom,
+      ...(session.editedBaselineFrom && { editedBaselineFrom: session.editedBaselineFrom }),
+    },
   ];
   return {
     version: 1,
     review: next,
     history,
     baselineFrom: promote ? history.length : session.baselineFrom,
+    ...(!promote &&
+      session.editedBaselineFrom && { editedBaselineFrom: session.editedBaselineFrom }),
   };
 }

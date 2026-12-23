@@ -103,9 +103,10 @@ try {
   const studioPreview = page.frameLocator('iframe[title="Working page preview"]');
   assert.equal(await studioPreview.locator("h1").innerText(), "Another studio’s schedule");
   await visit("/");
-  const newProject = page.getByRole("radio", { name: "New app or website", exact: true });
+  const newProject = page.getByRole("radio", { name: "New website", exact: true });
   await newProject.waitFor();
-  await page.getByRole("radio", { name: "Existing app or website", exact: true }).waitFor();
+  await page.getByRole("radio", { name: "New app", exact: true }).waitFor();
+  await page.getByRole("radio", { name: "Edit existing app or website", exact: true }).waitFor();
   // This fixture blocks off-origin requests. A fallback font can draw the text even if
   // the stylesheet fails, so verify both the computed stack and the loaded font face.
   for (const [element, family] of [
@@ -125,7 +126,7 @@ try {
     assert(loaded, family + " did not render on the first page.");
   }
   await button("Open my journey brief").click();
-  await page.getByLabel("Project starting point").selectOption("new");
+  await page.getByLabel("Project starting point").selectOption("website");
   await page.getByLabel("What should someone be able to do?").fill("Find class prices & times");
   await page.getByLabel("What needs to keep working?").fill("The class links");
   await page.getByLabel("Brief for", { exact: true }).selectOption({
@@ -289,7 +290,7 @@ try {
   await colleague.locator("#brief").fill("A returning owner's first brief");
   await colleague.getByRole("link", { name: "Focus home" }).click();
   await colleague.getByRole("button", { name: "Change starting point" }).click();
-  await colleague.getByRole("radio", { name: "New app or website" }).check();
+  await colleague.getByRole("radio", { name: "New website" }).check();
   await colleague.getByRole("button", { name: "Continue", exact: true }).click();
   await colleague.getByRole("link", { name: "Work on the page content" }).click();
   await colleague.getByRole("heading", { name: "You have a saved draft" }).waitFor();

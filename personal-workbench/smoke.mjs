@@ -17,17 +17,76 @@ const browser = await chromium.launch({
   headless: true,
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
   const external = [];
   const errors = [];
-  await page.route(/^https?:/i, async (route) => {
+  await context.route(/^https?:/i, async (route) => {
     external.push(route.request().url());
     await route.abort();
   });
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
-  await page.getByRole("heading", { name: /Try a design on/ }).waitFor();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const step = async (name) => {
+    const active = page
+      .getByRole("navigation", { name: "Garden Path" })
+      .locator('[aria-current="step"]');
+    assert.equal(await active.count(), 1);
+    assert.ok((await active.innerText()).includes(name));
+  };
+  await button("New app").waitFor();
+  await step("Project");
   await page.getByRole("img", { name: "Reverie reading her map." }).evaluate((img) => img.decode());
+  for (const kind of ["app", "website"]) {
+    await button("New " + kind).press("Enter");
+    await step("Plan");
+    const title = "Summer & spring <" + kind + ">";
+    await page.getByLabel(kind === "app" ? "App name" : "Website name").fill(title);
+    await button("Preview " + kind).click();
+    await step("Preview");
+    await page.reload();
+    await button("Phone").click();
+    const preview = page.frameLocator("iframe");
+    await preview.getByRole("heading", { name: title }).waitFor();
+    const pending = page.waitForEvent("download");
+    await button("Download HTML").click();
+    const exported = await pending;
+    assert.equal(
+      await readFile(await exported.path(), "utf8"),
+      await page.locator("iframe").getAttribute("srcdoc"),
+    );
+    const file = join(scratch, exported.suggestedFilename());
+    await exported.saveAs(file);
+    const opened = await page.context().newPage();
+    opened.on("pageerror", (error) => errors.push(error.message));
+    await opened.setViewportSize({ width: 320, height: 740 });
+    await opened.goto(pathToFileURL(file).href);
+    for (const target of [preview, opened]) {
+      await target.getByRole("heading", { name: title }).waitFor();
+      if (kind === "app") {
+        const input = target.getByLabel("New item");
+        await input.fill("Bring a hat");
+        await input.press("Enter");
+        await target.getByRole("checkbox", { name: "Bring a hat" }).check();
+        await target.getByText("1 of 4 complete").waitFor();
+      } else {
+        await target.getByText("See details", { exact: false }).click();
+        await target.getByText("Where to start").press("Enter");
+        await target.getByText(/Find our guide/).waitFor();
+      }
+      assert.ok(await target.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    }
+    await opened.close();
+    await button("Continue to review").click();
+    await step("Review");
+    await button("Choose project").click();
+  }
+  await button("Edit existing app or website").click();
+  await step("Trial plan");
+  await button("Use this plan").click();
+  await step("Source and proposal");
+  await button("Revision review").click();
   await page.getByLabel("Search chapters").fill("39m");
   const chapter = page.getByRole("button", { name: /Chapter 39m/i });
   await chapter.click();
@@ -35,6 +94,7 @@ try {
   await page.getByLabel("Task to repeat").fill("Join the local Field Notes list");
   await page.getByRole("button", { name: "Start review" }).click();
   await page.getByRole("heading", { name: "Join the local Field Notes list" }).waitFor();
+  await button("Back to source and proposal").click();
 
   async function download(button) {
     const pending = page.waitForEvent("download");

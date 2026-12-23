@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { focusLocalStorage } from "./browser-storage";
 import { handoffJson } from "./content-handoff";
-import { GARDEN_STEPS, type GardenGoal, type GardenStepId } from "./garden-content";
+import { GARDEN_GOALS, GARDEN_STEPS, type GardenGoal, type GardenStepId } from "./garden-content";
 import { GARDEN_FORMULA } from "./garden-formula";
 import { handoffAnswer, SECRET_URL_MESSAGE } from "./handoff-field";
 
@@ -17,7 +17,7 @@ const schema = z
   .object({
     version: z.literal(1),
     designId: z.string().min(1).max(200).nullable(),
-    goal: z.enum(["existing", "new"]),
+    goal: z.enum(GARDEN_GOALS),
     audience: text,
     task: text,
     preserve: text,
@@ -166,7 +166,7 @@ export function writeGardenJourney(
 
 /** The only Garden layout bindings supported by the authored website renderer. */
 export function gardenSuggestedComposition(brief: GardenJourney | null) {
-  if (brief?.goal !== "new") return null;
+  if (!brief || (brief.goal !== "new" && brief.goal !== "website")) return null;
   const plan = brief.decisions["plan"]?.choice;
   const layouts = {
     "guided-sequence": "product",

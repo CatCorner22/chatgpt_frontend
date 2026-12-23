@@ -140,6 +140,9 @@
   padding-inline: 0.35rem;
   font-weight: 700;
 }
+.review-override {
+  display: block;
+}
 .review-row {
   display: grid;
   align-items: center;

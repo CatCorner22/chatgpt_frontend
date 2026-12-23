@@ -65,6 +65,22 @@ describe("Target source trial accessibility", () => {
     expect(() => inspect(inDisabledChild)).toThrow(/submit button is disabled/);
   });
 
+  it.each([
+    "href",
+    'href=""',
+    'href=" "',
+    "href={undefined}",
+    "href={null}",
+    "href={false}",
+    "href={true}",
+    "href={void 0}",
+    "href={`` }",
+  ])("declines a primary link with no usable destination (%s)", (attribute) => {
+    expect(() => inspect(`<a ${attribute} className={styles.action}>Continue</a>`)).toThrow(
+      /primary link or submit button/,
+    );
+  });
+
   it("retains links within disabled fieldsets", () => {
     const link = '<a href="/profile" className={styles.action}>Open profile</a>';
     expect(inspect(`<fieldset disabled>${link}</fieldset>`).roles.action.element).toBe("a");

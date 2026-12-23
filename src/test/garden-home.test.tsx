@@ -489,13 +489,13 @@ describe("Garden home", () => {
 
   it("continues along the visible starting point when another tab saves the opposite one", async () => {
     render(<GardenHome />);
-    fireEvent.click(await screen.findByRole("radio", { name: "New app or website" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "New website" }));
     localStorage.setItem(GARDEN_KEY, JSON.stringify(GARDEN_DEFAULTS));
-    expect(screen.getByRole("radio", { name: "New app or website" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "New website" })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("link", { name: "Work on the page content" })).toHaveAttribute(
       "href",
-      "/?view=studio&start=new",
+      "/?view=studio&start=website",
     );
     expect(JSON.parse(localStorage.getItem(GARDEN_KEY)!)).toMatchObject({
       goal: "existing",
@@ -556,11 +556,11 @@ describe("Garden home", () => {
     expect(removes).not.toHaveBeenCalled();
     expect(clears).not.toHaveBeenCalled();
     for (const [key, value] of protectedRecords) expect(localStorage.getItem(key)).toBe(value);
-    expect(screen.getByRole("radio", { name: /^Existing app or website/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Edit existing app or website/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Keep it brief" })).toBeChecked();
   });
 
-  it("puts both project starts and the direct layout shortcut before the map", async () => {
+  it("puts all three project starts and the direct layout shortcut before the map", async () => {
     seedProtectedRecords();
     render(<GardenHome />);
     const choices = await screen.findByRole("group", { name: "Choose a starting point" });
@@ -573,25 +573,54 @@ describe("Garden home", () => {
     expect(choices).not.toContainElement(shortcut);
     expect(choices.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(next.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const fresh = within(choices).getByRole("radio", { name: "New app or website" });
-    const existing = within(choices).getByRole("radio", { name: "Existing app or website" });
-    expect(fresh).toHaveAccessibleDescription(/first version/);
+    const fresh = within(choices).getByRole("radio", { name: "New website" });
+    expect(within(choices).getByRole("radio", { name: "New app" })).toHaveAccessibleDescription(
+      /one task/,
+    );
+    const existing = within(choices).getByRole("radio", { name: "Edit existing app or website" });
+    expect(fresh).toHaveAccessibleDescription(/your content/);
     expect(existing).toHaveAccessibleDescription(/working features/);
     fireEvent.click(fresh);
     fireEvent.click(next);
     expect(screen.getByRole("link", { name: "Work on the page content" })).toHaveAttribute(
       "href",
-      "/?view=studio&start=new",
+      "/?view=studio&start=website",
     );
     fireEvent.click(screen.getByRole("button", { name: "Change starting point" }));
-    expect(screen.getByRole("radio", { name: "New app or website" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "Existing app or website" }));
+    expect(screen.getByRole("radio", { name: "New website" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Edit existing app or website" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(JSON.parse(localStorage.getItem(GARDEN_KEY)!)).toMatchObject({
       step: "content",
       goal: "existing",
     });
     for (const [key, value] of protectedRecords) expect(localStorage.getItem(key)).toBe(value);
+  });
+
+  it("walks the new app pathway and restores its place before the map", async () => {
+    const ui = render(<GardenHome />);
+    fireEvent.click(await screen.findByRole("radio", { name: "New app", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("link", { name: "Work on the page content" })).toHaveAttribute(
+      "href",
+      "/?view=studio&start=app",
+    );
+    expect(screen.getByRole("region", { name: "Where am I?" })).toHaveTextContent(
+      "New appYou are here · Gather your contentNext stop · Arrange the page",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Visit next stop" }));
+    ui.unmount();
+    render(<GardenHome />);
+    const position = await screen.findByRole("region", { name: "Where am I?" });
+    expect(position).toHaveTextContent(
+      "New appYou are here · Arrange the pageNext stop · Pick a visual direction",
+    );
+    expect(
+      position.compareDocumentPosition(
+        screen.getByRole("navigation", { name: "Garden Path steps" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/Put the task, its controls/)).toBeVisible();
   });
 
   it.each(["goal", "craft"] as const)(
@@ -617,13 +646,13 @@ describe("Garden home", () => {
     seedProtectedRecords();
     const writes = vi.spyOn(Storage.prototype, "setItem");
     render(<GardenHome />);
-    fireEvent.click(await screen.findByRole("radio", { name: /^New app or website/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^New website/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1, name: GARDEN_STEPS[1]!.title })).toHaveFocus(),
     );
     visitStep("direction");
-    expect(screen.getByText(/Your starting point: a new app or website/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Where am I?" })).toHaveTextContent("New website");
     const navigation = screen.getByRole("navigation", { name: "Garden Path steps" });
     expect(within(navigation).getAllByRole("button")).toHaveLength(9);
     expect(GARDEN_STEPS.map((step) => step.id)).toEqual(
@@ -655,7 +684,7 @@ describe("Garden home", () => {
     expect(JSON.parse(localStorage.getItem(GARDEN_KEY)!)).toEqual({
       version: 1,
       step: "check",
-      goal: "new",
+      goal: "website",
       brief: true,
     });
     fireEvent.click(screen.getByRole("button", { name: "Previous stop" }));
@@ -744,11 +773,11 @@ describe("Garden home", () => {
     });
     render(<GardenHome />);
     expect(await screen.findByRole("status")).toHaveTextContent(/could not be read/);
-    fireEvent.click(screen.getByRole("radio", { name: /^New app or website/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^New website/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("heading", { level: 1, name: GARDEN_STEPS[1]!.title })).toHaveFocus();
     visitStep("direction");
-    expect(screen.getByText(/Your starting point: a new app or website/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Where am I?" })).toHaveTextContent("New website");
     expect(screen.getByRole("status")).toHaveTextContent(/could not be confirmed as saved/);
     fireEvent.click(lessons().summary);
     expect(lessons().details).toHaveAttribute("open");
@@ -773,13 +802,13 @@ describe("Garden home", () => {
         vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
           throw new Error("Readback denied");
         });
-      fireEvent.click(screen.getByRole("radio", { name: /^New app or website/ }));
+      fireEvent.click(screen.getByRole("radio", { name: /^New website/ }));
       fireEvent.click(screen.getByRole("button", { name: "Continue" }));
       expect(screen.getByRole("status")).toHaveTextContent(/could not be confirmed as saved/);
       visitStep("direction");
-      expect(screen.getByText(/Your starting point: a new app or website/)).toBeVisible();
+      expect(screen.getByRole("region", { name: "Where am I?" })).toHaveTextContent("New website");
       visitStep("goal");
-      expect(screen.getByRole("radio", { name: /^New app or website/ })).toBeChecked();
+      expect(screen.getByRole("radio", { name: /^New website/ })).toBeChecked();
       if (failure !== "denied readback") expect(readOriginal(GARDEN_KEY)).toBe(before);
     },
   );
@@ -899,7 +928,7 @@ describe("Garden home", () => {
     const group = await screen.findByRole("group", { name: "Choose a starting point" });
     expect(group.tagName).toBe("FIELDSET");
     const radios = within(group).getAllByRole("radio");
-    expect(radios).toHaveLength(2);
+    expect(radios).toHaveLength(3);
     for (const radio of radios) {
       expect(radio.tagName).toBe("INPUT");
       expect(radio).toHaveAttribute("name", "garden-goal");

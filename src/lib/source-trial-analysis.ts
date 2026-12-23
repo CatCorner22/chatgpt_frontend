@@ -120,6 +120,22 @@ function literalAttribute(attribute: JSXAttribute["value"] | undefined) {
   return undefined;
 }
 
+// React omits nullish and boolean href values. An anchor without a
+// destination cannot stand in for the visitor's primary keyboard action.
+function hasLinkDestination(attribute: JSXAttribute["value"] | undefined) {
+  if (attribute === undefined) return false;
+  const value = literalAttribute(attribute);
+  if (typeof value === "string") return value.trim().length > 0;
+  if (value === null || typeof value === "boolean") return false;
+  if (attribute?.type !== "JSXExpressionContainer") return true;
+  const node = attribute.expression;
+  if (node.type === "Identifier" && node.name === "undefined") return false;
+  if (node.type === "UnaryExpression" && node.operator === "void") return false;
+  if (node.type === "TemplateLiteral" && node.expressions.length === 0)
+    return Boolean(node.quasis[0]?.value.cooked?.trim());
+  return true;
+}
+
 function moduleClass(node: Node | undefined, alias: string, allowedAliases: Set<Node>): string {
   requireTrial(
     node?.type === "MemberExpression" &&
@@ -210,7 +226,7 @@ function readElements(root: JSXElement, alias: string, allowedAliases: Set<Node>
     const hidden = literalAttribute(attrs.get("hidden"));
     const ariaHidden = literalAttribute(attrs.get("aria-hidden"));
     const primary =
-      (name.name === "a" && attrs.has("href")) ||
+      (name.name === "a" && hasLinkDestination(attrs.get("href"))) ||
       (name.name === "button" &&
         buttonType?.type === "StringLiteral" &&
         buttonType.value === "submit");

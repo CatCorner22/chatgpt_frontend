@@ -1,3 +1,4 @@
+import { matchesGardenProject } from "./garden-content";
 import { COMPARISON_HANDOFF, usesOptionComparison } from "./page-compositions";
 import { z } from "zod";
 import { handoffAnswer as answer, SECRET_URL_MESSAGE } from "./handoff-field";
@@ -331,7 +332,11 @@ export async function prepareTargetPack(
   });
   const prompts = targetPrompts(draft, entry);
   const contextual = `\n\n## Target — prepared trial plan\n\nPrepared for a trial. ${HANDOFF_BOUNDARY}\n\nPlatform guidance: ${PLATFORM_LABELS[draft.platform]}. ${draft.integration === "new" ? "Use a new, empty separate project. This is a specification, not a finished app." : "Restyle one existing page while preserving its original content and behavior."}\n\n${prompts.map((prompt, index) => `### ${index + 1}. ${prompt.title}\n\n${prompt.text}`).join("\n\n")}\n`;
-  if (journey && (journey.designId !== entry.id || journey.goal !== draft.integration))
+  if (
+    journey &&
+    (journey.designId !== entry.id ||
+      !matchesGardenProject(journey.goal, draft.integration, purpose?.experience))
+  )
     throw new TargetPreparationError([
       "This Garden brief belongs to a different design or starting point. Review it before preparing your handoff.",
     ]);

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { downloadBlob } from "@/lib/exportPack";
 import { GardenJourneySummary } from "@/components/GardenJourneySummary";
 import { readGardenJourney, type GardenJourney } from "@/lib/garden-journey";
+import { matchesGardenProject } from "@/lib/garden-content";
 import { getBrowserOwnerId } from "@/lib/browser-storage";
 import { useDraftExitSave } from "@/hooks/useDraftExitSave";
 import type { LibraryEntry } from "@/lib/library";
@@ -193,6 +194,8 @@ export function Target() {
   const designOptions = useMemo(() => savedDesignOptions(entries), [entries]);
   const selectedLabel = designOptions.find(({ id }) => id === draft.designId)?.title;
   const selected = entries.find((entry) => entry.id === draft.designId);
+  const selectedExperience = (selected?.state["purpose"] as { experience?: string } | undefined)
+    ?.experience;
   const allIssues = targetStepIssues(draft, 3, entries);
   const prompts = selected && allIssues.length === 0 ? targetPrompts(draft, selected) : [];
   const preparationKey = JSON.stringify([draft, selected]);
@@ -689,7 +692,14 @@ export function Target() {
                         onClick={() => {
                           try {
                             const { brief } = readGardenJourney(selected.id);
-                            if (!brief || brief.goal !== draft.integration)
+                            if (
+                              !brief ||
+                              !matchesGardenProject(
+                                brief.goal,
+                                draft.integration,
+                                selectedExperience,
+                              )
+                            )
                               throw new Error(
                                 "Open a Garden brief for this design and starting point, or enter your answers below.",
                               );
@@ -882,7 +892,13 @@ export function Target() {
                                 throw new Error(
                                   "This design has no saved Garden brief. Open My journey brief on the Garden Path, then select this design.",
                                 );
-                              if (brief.goal !== draft.integration)
+                              if (
+                                !matchesGardenProject(
+                                  brief.goal,
+                                  draft.integration,
+                                  selectedExperience,
+                                )
+                              )
                                 throw new Error(
                                   "This brief uses a different project starting point. Check the design and starting point first.",
                                 );

@@ -3,6 +3,7 @@ import { focusLocalStorage, focusSessionStorage } from "@/lib/browser-storage";
 import { EMPTY, isEmptyStudioDraft, migrate, snap, type State } from "@/lib/studio-state";
 import { GardenHome } from "@/components/GardenHome";
 import { parseGardenSearch } from "@/lib/garden-navigation";
+import { gardenIntegration, matchesGardenProject, type GardenGoal } from "@/lib/garden-content";
 import type { StratosphereGroupId } from "@/lib/stratosphere";
 import { StratospherePanel, StratosphereStart } from "@/components/StratospherePanel";
 import { readGardenPreferences } from "@/lib/garden-preferences";
@@ -49,7 +50,7 @@ import {
   type LibraryEntry,
 } from "@/lib/library";
 import { Button } from "@/components/ui/button";
-import { questionCount, type Integration } from "@/lib/design";
+import { questionCount } from "@/lib/design";
 import { Brief, Directions } from "./-studio/StartDesign";
 import { Exam } from "./-studio/Exam";
 import { Vision } from "./-studio/Vision";
@@ -89,12 +90,21 @@ function hasLocalOnlyDraft(state: State): boolean {
 
 const KEY = STUDIO_KEY;
 
+function newStudioForGarden(goal: GardenGoal): State {
+  return {
+    ...EMPTY,
+    integration: gardenIntegration(goal),
+    purpose:
+      goal === "app" || goal === "website" ? { ...EMPTY.purpose, experience: goal } : EMPTY.purpose,
+  };
+}
+
 function Studio({
   workshop = false,
   requestedGroup,
   gardenStart,
 }: {
-  gardenStart?: Integration | undefined;
+  gardenStart?: GardenGoal | undefined;
   workshop?: boolean;
   requestedGroup?: StratosphereGroupId | undefined;
 }) {
@@ -165,7 +175,7 @@ function Studio({
               : value,
           );
         },
-        { ...EMPTY, integration: readGardenPreferences(focusLocalStorage).value.goal },
+        newStudioForGarden(gardenStart ?? readGardenPreferences(focusLocalStorage).value.goal),
         `${KEY}:recovery:${new Date().toISOString()}:${crypto.randomUUID()}`,
         (raw) => studioHistoryNeedsRecovery(JSON.parse(raw)),
       );
@@ -177,7 +187,16 @@ function Studio({
       const savedCopies = readStudioRecoveries(focusLocalStorage, KEY);
       setRecoveries(savedCopies);
       let prior = { ...result.state };
-      if (gardenStart && isEmptyStudioDraft(prior)) prior.integration = gardenStart;
+      if (gardenStart) {
+        const { experience, ...purpose } = prior.purpose;
+        // Changing just the starting type on an otherwise empty draft needs no checkpoint.
+        if (
+          !matchesGardenProject(gardenStart, prior.integration, experience) &&
+          isEmptyStudioDraft({ ...prior, purpose })
+        ) {
+          prior = newStudioForGarden(gardenStart);
+        }
+      }
       if (prior.tokens && prior.content && !prior.libraryId) prior.libraryId = crypto.randomUUID();
       let priorEntry: LibraryEntry | undefined;
       try {
@@ -336,10 +355,10 @@ function Studio({
   const dirty = hasUnsavedWork(s);
   useLeaveGuard(saving);
   useStudioNavigationGuard({ flush, busy: saving });
-  const reset = (k: "new" | "retake", mode = EMPTY.integration) =>
+  const reset = (k: "new" | "retake", mode: GardenGoal = EMPTY.integration) =>
     setS((o) =>
       k === "new"
-        ? { ...EMPTY, integration: mode, ...record(o, snap(o)) }
+        ? { ...newStudioForGarden(mode), ...record(o, snap(o)) }
         : {
             ...o,
             past: [...o.past, snap(o)].slice(-30),
@@ -427,9 +446,13 @@ function Studio({
         </main>
       </div>
     );
-  if (gardenStart && s.integration !== gardenStart) {
-    const nextProject =
-      gardenStart === "new" ? "a new app or website" : "an existing app or website";
+  if (gardenStart && !matchesGardenProject(gardenStart, s.integration, s.purpose.experience)) {
+    const nextProject = {
+      new: "a new app or website",
+      existing: "an existing app or website",
+      app: "a new app",
+      website: "a new website",
+    }[gardenStart];
     const savedName = s.content?.brand || s.brief || "Untitled design";
     const startSeparately = () => {
       if (startingSeparateDraft.current) return;

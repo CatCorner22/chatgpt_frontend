@@ -24,6 +24,8 @@ export function GardenBriefComparison({
         . The styling-only handoff keeps your current picker.
       </p>
     );
+  if (goal === "app")
+    return <p>Record how someone will compare options on the app screen in your journey brief.</p>;
   if (!designId)
     return (
       <p>

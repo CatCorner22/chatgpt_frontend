@@ -1,4 +1,4 @@
-import type { GardenGoal, GardenStepId } from "./garden-content";
+import { isGardenGoal, type GardenGoal, type GardenStepId } from "./garden-content";
 
 export type GardenPreferences = {
   version: 1;
@@ -45,7 +45,7 @@ function parsePreferences(value: unknown): GardenPreferences | null {
   if (
     record["version"] !== 1 ||
     !STEPS.some((allowed) => allowed === step) ||
-    (goal !== "existing" && goal !== "new") ||
+    !isGardenGoal(goal) ||
     typeof brief !== "boolean"
   )
     return null;

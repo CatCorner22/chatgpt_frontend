@@ -23,8 +23,22 @@ type Snapshot = {
   notes: string;
   measured: Measurements | null;
 };
+function capturedResults(measured: Measurements) {
+  return {
+    overflow: measured.scrollWidth > measured.viewportWidth ? "fail" : "pass",
+    errors: measured.pageErrorCount > 0 ? "fail" : "pass",
+  } as const;
+}
+export function captureOverrides(snapshot: Snapshot) {
+  if (!snapshot.measured) return [];
+  const captured = capturedResults(snapshot.measured);
+  return (["overflow", "errors"] as const)
+    .filter((check) => snapshot.results[check] !== captured[check])
+    .map((check) => ({ check, captured: captured[check], manual: snapshot.results[check] }));
+}
 export const checkIds = Object.keys(checks) as Check[];
 export type Review = {
+  captureId?: string;
   task: string;
   widths: Record<Viewport, number>;
   includeRecovery: boolean;
@@ -117,6 +131,9 @@ function validMeasurement(value: unknown, width: number): value is Measurements 
 export function isReview(value: unknown): value is Review {
   if (
     !object(value) ||
+    (value["captureId"] !== undefined &&
+      (typeof value["captureId"] !== "string" ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value["captureId"]))) ||
     typeof value["task"] !== "string" ||
     !value["task"].trim() ||
     value["task"].length > 240 ||
@@ -164,6 +181,10 @@ export function readCapture(input: unknown, review: Review): Record<Viewport, Me
     !object(input["measurements"])
   )
     throw new Error("Choose a JSON file produced by the Focus preview capture.");
+  if (input["captureId"] !== review.captureId)
+    throw new Error(
+      "This capture does not match the current review. Run the command shown for this task.",
+    );
   const { widths, measurements } = input;
   const parsed = {} as Record<Viewport, Measurements>;
   for (const viewport of viewports) {
@@ -198,8 +219,7 @@ export function applyCapture(
         measured,
         results: {
           ...previous.results,
-          overflow: measured.scrollWidth > measured.viewportWidth ? "fail" : "pass",
-          errors: measured.pageErrorCount > 0 ? "fail" : "pass",
+          ...capturedResults(measured),
         },
       },
     };

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import JSZip from "jszip";
 import { SourceTrialPanel } from "@/components/SourceTrialPanel";
@@ -11,6 +11,9 @@ import {
 } from "@/lib/target";
 import { downloadBlob } from "@/lib/download-blob";
 import EditionReview from "./EditionReview";
+import { Pathway, ProjectChoice, StarterEditor, StarterPreview } from "./Pathway";
+import { readWalk, saveWalk, loadStarter, type Stop, type Project } from "./walk";
+import { validStarter } from "./starter";
 import reverie from "../public/brand/reverie-map-guide.webp?inline";
 import "./style.css";
 import samplePage from "./FieldNotes.tsx?raw";
@@ -118,7 +121,14 @@ async function getExample() {
   );
 }
 
-function Workbench() {
+export function Workbench() {
+  const [walk, setWalk] = useState(readWalk);
+  const [starters, setStarters] = useState(() => ({
+    app: loadStarter("app"),
+    website: loadStarter("website"),
+  }));
+  const { project, stop } = walk;
+  const kind = project === "app" || project === "website" ? project : null;
   const [config, setConfig] = useState({
     draft: draftDefaults,
     palette: "Tidal teal" as Palette,
@@ -126,11 +136,25 @@ function Workbench() {
     revision: 0,
   });
   const [edit, setEdit] = useState(config);
+  const previewReady = kind ? validStarter(starters[kind]) : project === "edit" && edit === config;
+  const currentStop = kind && stop === "preview" && !previewReady ? "plan" : stop;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  function go(destination: Stop, selected: Project | null = project) {
+    const next = { project: selected, stop: destination };
+    moved.current = true;
+    saveWalk(next);
+    setWalk(next);
+  }
+  useLayoutEffect(() => {
+    if (!moved.current) return;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [walk]);
+
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
   const revision = useRef(0);
-  const options = useRef<HTMLDetailsElement>(null);
-  const panelHeading = useRef<HTMLHeadingElement>(null);
   const tokens = styleTokens(config.palette, config.radius);
 
   function savePlan(event: FormEvent<HTMLFormElement>) {
@@ -149,12 +173,12 @@ function Workbench() {
       setConfig(next);
       setEdit(next);
     }
+    if (!changed) setEdit(config);
     setIssue("");
     setNotice(
       changed ? "Design and trial plan saved for this tab." : "The current plan is already in use.",
     );
-    if (options.current) options.current.open = false;
-    panelHeading.current?.focus();
+    go("preview");
   }
   function captureContext() {
     const at = revision.current;
@@ -165,8 +189,8 @@ function Workbench() {
   }
   return (
     <>
-      <a className="skip" href="#source">
-        Skip to source files
+      <a className="skip" href="#title">
+        Skip to current step
       </a>
       <header className="mast">
         <div className="wrap mast-inner">
@@ -176,166 +200,222 @@ function Workbench() {
           </b>
           <span>Personal Workbench</span>
           <nav aria-label="Workbench">
-            <a href="#example">Example instructions</a>
-            <a href="#revision-review">Revision review</a>
+            {currentStop !== "choose" && (
+              <button onClick={() => go("choose")}>Choose project</button>
+            )}
+            {currentStop !== "review" && (
+              <button onClick={() => go("review")}>Revision review</button>
+            )}
           </nav>
         </div>
       </header>
       <main className="wrap">
-        <section className="hero" aria-labelledby="title">
+        <Pathway walk={{ ...walk, stop: currentStop }} go={go} previewReady={previewReady} />
+        <section
+          className={currentStop === "choose" ? "hero" : "walk-heading"}
+          aria-labelledby="title"
+        >
           <div>
-            <p className="kicker">Local design studio</p>
-            <h1 id="title">
-              Try a design on
-              <br />
-              your own page.
+            {currentStop === "choose" && <p className="kicker">Walk with Reverie</p>}
+            <h1 id="title" ref={heading} tabIndex={-1}>
+              {currentStop === "choose"
+                ? "What would you like to do?"
+                : currentStop === "review"
+                  ? "Review your work"
+                  : currentStop === "plan"
+                    ? project === "edit"
+                      ? "Plan your changes"
+                      : "Make it yours"
+                    : project === "edit"
+                      ? "Try a design on your own page."
+                      : "Preview and download"}
             </h1>
-            <p>
-              Inspect a React page, download reversible edits, and compare how visitors complete the
-              same task before and after.
-            </p>
+            {currentStop === "choose" && (
+              <p>Choose a starting point. You can change paths at any step.</p>
+            )}
           </div>
           <img src={reverie} alt="Reverie reading her map." />
         </section>
-        <div className="layout">
-          <aside className="side">
-            <section className="swatch-card" aria-labelledby="design-heading">
-              <p className="kicker">Selected design</p>
-              <h2 id="design-heading">Field Guide</h2>
-              <div className="swatches" aria-label={config.palette}>
-                {Object.entries(palettes[config.palette])
-                  .slice(0, 3)
-                  .map(([name, value]) => (
-                    <span key={name} style={{ backgroundColor: value }} />
-                  ))}
-              </div>
-              <strong>{config.palette}</strong>
-              <p>Fraunces headings, IBM Plex Sans text and {config.radius}px action corners.</p>
-              <a
-                href="#plan"
-                onClick={() => {
-                  if (options.current) options.current.open = true;
-                }}
-              >
-                Edit design and plan
-              </a>
-            </section>
-            <section className="example" id="example">
-              <h2>Try Field Notes</h2>
-              <p>
-                A working local sign-up page. Extract the example, then choose the two files from
-                its <code>src</code> folder.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  void getExample().catch(() =>
-                    setNotice("The example download failed. Try again."),
-                  )
-                }
-              >
-                Download example ZIP
-              </button>
-              <details>
-                <summary>Example file paths</summary>
-                <code>src/FieldNotes.tsx</code>
-                <code>src/FieldNotes.module.css</code>
-              </details>
-            </section>
-          </aside>
-          <div className="workspace">
-            <details ref={options} id="plan" className="plan">
-              <summary>Design and trial plan</summary>
-              <form onSubmit={savePlan}>
+        {currentStop === "choose" && <ProjectChoice choose={(choice) => go("plan", choice)} />}
+        {kind && currentStop === "plan" && (
+          <StarterEditor
+            key={kind}
+            kind={kind}
+            draft={starters[kind]}
+            change={(value) => setStarters({ ...starters, [kind]: value })}
+            preview={() => go("preview")}
+          />
+        )}
+        {kind && currentStop === "preview" && (
+          <StarterPreview kind={kind} draft={starters[kind]} go={go} />
+        )}
+        <div hidden={project !== "edit" || (currentStop !== "plan" && currentStop !== "preview")}>
+          <div className="layout">
+            <aside className="side">
+              <section className="swatch-card" aria-labelledby="design-heading">
+                <p className="kicker">Selected design</p>
+                <h2 id="design-heading">Field Guide</h2>
+                <div className="swatches" aria-label={config.palette}>
+                  {Object.entries(palettes[config.palette])
+                    .slice(0, 3)
+                    .map(([name, value]) => (
+                      <span key={name} style={{ backgroundColor: value }} />
+                    ))}
+                </div>
+                <strong>{config.palette}</strong>
+                <p>Fraunces headings, IBM Plex Sans text and {config.radius}px action corners.</p>
+                {currentStop === "preview" && (
+                  <button className="plan-link" onClick={() => go("plan")}>
+                    Edit design and plan
+                  </button>
+                )}
+              </section>
+              <section className="example" id="example">
+                <h2>Try Field Notes</h2>
                 <p>
-                  Change the design or adapt the trial plan to your page. Saving a changed plan
-                  clears selected source files and proposals.
+                  A working local sign-up page. Extract the example, then choose the two files from
+                  its <code>src</code> folder.
                 </p>
-                <label>
-                  Color palette
-                  <select
-                    value={edit.palette}
-                    onChange={(e) => setEdit({ ...edit, palette: e.target.value as Palette })}
-                  >
-                    {Object.keys(palettes).map((p) => (
-                      <option key={p}>{p}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Action corner radius
-                  <select
-                    value={edit.radius}
-                    onChange={(e) => setEdit({ ...edit, radius: Number(e.target.value) })}
-                  >
-                    {[4, 10, 18].map((n) => (
-                      <option key={n} value={n}>
-                        {n}px
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {fields.map(([key, label]) => (
-                  <label key={key}>
-                    {label}
-                    <textarea
-                      required
-                      rows={2}
-                      value={edit.draft[key]}
-                      maxLength={TARGET_LIMITS[key]}
-                      onChange={(e) =>
-                        setEdit({ ...edit, draft: { ...edit.draft, [key]: e.target.value } })
-                      }
-                    />
-                  </label>
-                ))}
-                {issue && <p role="alert">{issue}</p>}
-                <button className="action-button" type="submit">
-                  Use this plan
+                <button
+                  type="button"
+                  onClick={() =>
+                    void getExample().catch(() =>
+                      setNotice("The example download failed. Try again."),
+                    )
+                  }
+                >
+                  Download example ZIP
                 </button>
-              </form>
-            </details>
-            <p role="status" className="saved">
-              {notice}
-            </p>
-            <section className="trial" id="source" tabIndex={-1} aria-labelledby="source-heading">
-              <h2 id="source-heading" ref={panelHeading} tabIndex={-1}>
-                Source and proposal
-              </h2>
-              <SourceTrialPanel
-                key={config.revision}
-                design={{ id: config.draft.designId, tokens }}
-                designTitle={`Field Guide · ${config.palette}`}
-                draft={config.draft}
-                contextKey={`${tabscope}:${config.revision}`}
-                captureContext={captureContext}
-              />
-            </section>
-            <section
-              id="target-prompts-heading"
-              className="fallback"
-              tabIndex={-1}
-              aria-labelledby="handoff-title"
-            >
-              <details>
-                <summary id="handoff-title">Developer handoff for other page types</summary>
-                <p>
-                  Copy this inspection request to a developer when your framework or component needs
-                  a custom integration.
+                <details>
+                  <summary>Example file paths</summary>
+                  <code>src/FieldNotes.tsx</code>
+                  <code>src/FieldNotes.module.css</code>
+                </details>
+              </section>
+            </aside>
+            <div className="workspace">
+              <section hidden={currentStop !== "plan"} id="plan" className="plan">
+                <h2>Design and trial plan</h2>
+                <form onSubmit={savePlan}>
+                  <p>
+                    Change the design or adapt the trial plan to your page. Saving a changed plan
+                    clears selected source files and proposals.
+                  </p>
+                  <label>
+                    Color palette
+                    <select
+                      value={edit.palette}
+                      onChange={(e) => setEdit({ ...edit, palette: e.target.value as Palette })}
+                    >
+                      {Object.keys(palettes).map((p) => (
+                        <option key={p}>{p}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Action corner radius
+                    <select
+                      value={edit.radius}
+                      onChange={(e) => setEdit({ ...edit, radius: Number(e.target.value) })}
+                    >
+                      {[4, 10, 18].map((n) => (
+                        <option key={n} value={n}>
+                          {n}px
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {fields.map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <textarea
+                        required
+                        rows={2}
+                        value={edit.draft[key]}
+                        maxLength={TARGET_LIMITS[key]}
+                        onChange={(e) =>
+                          setEdit({ ...edit, draft: { ...edit.draft, [key]: e.target.value } })
+                        }
+                      />
+                    </label>
+                  ))}
+                  {issue && <p role="alert">{issue}</p>}
+                  <button className="action-button" type="submit">
+                    Use this plan
+                  </button>
+                </form>
+              </section>
+              <div hidden={currentStop !== "preview"}>
+                <p role="status" className="saved">
+                  {notice}
                 </p>
-                <label>
-                  Read-only inspection request
-                  <textarea
-                    readOnly
-                    rows={5}
-                    value={`Inspect the page without editing or deploying it. Page: ${config.draft.page}. Intended improvement: ${config.draft.improvement} Visitor task: ${config.draft.tasks} Identify the actual framework, component and styles, and explain which source files a developer should review. Keep source and customer data private. Propose the smallest change and a selective undo plan.`}
+                <section
+                  className="trial"
+                  id="source"
+                  tabIndex={-1}
+                  aria-labelledby="source-heading"
+                >
+                  <h2 id="source-heading" tabIndex={-1}>
+                    Source and proposal
+                  </h2>
+                  <SourceTrialPanel
+                    key={config.revision}
+                    design={{ id: config.draft.designId, tokens }}
+                    designTitle={`Field Guide · ${config.palette}`}
+                    draft={config.draft}
+                    contextKey={`${tabscope}:${config.revision}`}
+                    captureContext={captureContext}
                   />
-                </label>
-              </details>
-            </section>
+                </section>
+                <section
+                  id="target-prompts-heading"
+                  className="fallback"
+                  tabIndex={-1}
+                  aria-labelledby="handoff-title"
+                >
+                  <details>
+                    <summary id="handoff-title">Developer handoff for other page types</summary>
+                    <p>
+                      Copy this inspection request to a developer when your framework or component
+                      needs a custom integration.
+                    </p>
+                    <label>
+                      Read-only inspection request
+                      <textarea
+                        readOnly
+                        rows={5}
+                        value={`Inspect the page without editing or deploying it. Page: ${config.draft.page}. Intended improvement: ${config.draft.improvement} Visitor task: ${config.draft.tasks} Identify the actual framework, component and styles, and explain which source files a developer should review. Keep source and customer data private. Propose the smallest change and a selective undo plan.`}
+                      />
+                    </label>
+                  </details>
+                </section>
+                <button
+                  className="action-button next-review"
+                  type="button"
+                  onClick={() => go("review")}
+                >
+                  Continue to review
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <EditionReview />
+        <div hidden={currentStop !== "review"}>
+          {project && (
+            <button
+              className="plan-link"
+              type="button"
+              onClick={() => go(previewReady ? "preview" : "plan")}
+            >
+              {project === "edit" && previewReady
+                ? "Back to source and proposal"
+                : previewReady
+                  ? "Back to preview"
+                  : "Back to plan"}
+            </button>
+          )}
+          <EditionReview />
+        </div>
       </main>
       <footer className="wrap">
         Focus Personal Workbench · Offline edition <a href="#licenses">Component notices</a>

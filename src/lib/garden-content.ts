@@ -13,7 +13,25 @@ export type GardenStepId =
   | "responsive"
   | "handoff"
   | "check";
-export type GardenGoal = "existing" | "new";
+// "new" is the original, unspecified new-project choice in saved briefs and links.
+export const GARDEN_GOALS = ["app", "website", "existing", "new"] as const;
+export type GardenGoal = (typeof GARDEN_GOALS)[number];
+export function isGardenGoal(value: unknown): value is GardenGoal {
+  return GARDEN_GOALS.some((goal) => goal === value);
+}
+export function gardenIntegration(goal: GardenGoal) {
+  return goal === "existing" ? "existing" : "new";
+}
+export function matchesGardenProject(
+  goal: GardenGoal,
+  integration: "existing" | "new",
+  experience: unknown,
+) {
+  return (
+    gardenIntegration(goal) === integration &&
+    (goal === "existing" || goal === "new" || goal === (experience === "app" ? "app" : "website"))
+  );
+}
 export type GardenAction =
   "studio" | "gallery" | "stratosphere" | "quality" | "target" | "telescope";
 
@@ -29,6 +47,66 @@ export type GardenLesson = {
   title: string;
   paragraphs: readonly string[];
   example: { title: string; text: string };
+};
+
+export const GARDEN_STARTS = [
+  {
+    id: "app",
+    title: "New app",
+    benefit: "Design a screen around one task.",
+    tradeoff: "Start with the task someone needs to finish, including what happens if it fails.",
+  },
+  {
+    id: "website",
+    title: "New website",
+    benefit: "Build a page around your content.",
+    tradeoff: "Start with the words, images, and action your first visitor needs.",
+  },
+  {
+    id: "existing",
+    title: "Edit existing app or website",
+    benefit: "Improve a page and keep its working features.",
+    tradeoff: "Try changes in a separate preview and keep a way to restore the earlier version.",
+  },
+] as const satisfies readonly (GardenChoice & { id: GardenGoal })[];
+
+export const GARDEN_PATH_HINTS: Record<
+  Exclude<GardenGoal, "new">,
+  Record<Exclude<GardenStepId, "goal">, string>
+> = {
+  app: {
+    content:
+      "Name the task for your first screen. Gather the labels, inputs, and confirmation it needs.",
+    plan: "Put the task, its controls, and the result in the order someone will use them.",
+    direction: "Compare directions using the same app screen and its primary action.",
+    craft: "Check that the main control stands out and its label fits.",
+    behavior:
+      "Walk through the task when it succeeds, when it fails, and when someone tries again.",
+    responsive: "Try the same screen on a phone and with the keyboard.",
+    handoff: "Give the builder the task, screen states, and a way to check the result.",
+    check: "Try the task in the working app and record what happened.",
+  },
+  website: {
+    content: "Gather your headline, an image, and the destination for the page’s main link.",
+    plan: "Arrange your headline, supporting details, and next action in reading order.",
+    direction: "Compare directions with the actual headline and image for your page.",
+    craft: "Check the text size, link emphasis, and spacing with your real copy.",
+    behavior: "Follow the main link and check any form’s confirmation and error messages.",
+    responsive: "Read the page at phone width and follow its links with the keyboard.",
+    handoff: "Give the builder the approved copy, image, links, and page layout.",
+    check: "Read the finished page and follow its main action to the intended destination.",
+  },
+  existing: {
+    content: "Choose one page. Record what it says today and which task must keep working.",
+    plan: "Trace the current task before deciding which parts of the page to move.",
+    direction: "Compare a proposed direction with the same page in the original.",
+    craft:
+      "Pick one visible detail to improve in the preview and keep the original for comparison.",
+    behavior: "Repeat a working task and its recovery steps before and after the edit.",
+    responsive: "Compare the original and the preview at the same width and keyboard position.",
+    handoff: "Name the files in scope, what must keep working, and how to undo the edit.",
+    check: "Repeat the original task in the changed page and compare the results.",
+  },
 };
 
 export type GardenStep = {
@@ -60,21 +138,7 @@ export const GARDEN_STEPS: readonly GardenStep[] = [
     ],
     action: "studio",
     actionLabel: "Open the design studio",
-    choices: [
-      {
-        id: "new" satisfies GardenGoal,
-        title: "New app or website",
-        benefit: "Design your first version.",
-        tradeoff: "You’ll need content and a working build to test before launch.",
-      },
-      {
-        id: "existing" satisfies GardenGoal,
-        title: "Existing app or website",
-        benefit: "Build on your working features.",
-        tradeoff:
-          "Try changes in a separate preview and keep a way to restore the earlier version.",
-      },
-    ],
+    choices: GARDEN_STARTS,
     lessons: [
       {
         id: "outcome-before-appearance",

@@ -1,7 +1,14 @@
 import { printDesign } from "./print-design.ts";
 import { studioDesign } from "./studio-design.ts";
+import { directory } from "./directory.ts";
+import { directoryStyle } from "./directory-style.ts";
 
-export type Kind = "app" | "website";
+export type Kind = "app" | "website" | "directory";
+export const primaryAction = {
+  app: "Add",
+  website: "See details",
+  directory: "Search entries",
+} as const;
 export const designs = ["Classic", "Studio", "Print"] as const;
 export type Design = (typeof designs)[number];
 export type Starter = {
@@ -20,6 +27,20 @@ export const colors = {
   Woodland: ["#235538", "#e9f4e9"],
 } as const;
 export const examples: Record<Kind, Starter> = {
+  directory: {
+    title: "Open studio weekend",
+    summary: "Find a workshop, see a demonstration, or step inside a working studio.",
+    entries: [
+      "Indigo dye lab | Workshops | Saturday at 10 am · Bring a cotton scarf to the courtyard.",
+      "Wood type posters | Demos | Saturday at noon · Watch a hand-fed press in the print room.",
+      "Clay and glaze | Open studios | Both days · Visit the pottery team in the east wing.",
+      "Cyanotype garden | Workshops | Sunday at 9 am · Make a botanical print in the greenhouse.",
+      "Bookbinding | Demos | Sunday at 2 pm · Learn a three-hole stitch in the library.",
+      "Glass and light | Open studios | Both days · Meet the stained glass artists upstairs.",
+    ].join("\n"),
+    color: "Plum",
+    design: "Studio",
+  },
   app: {
     title: "Trail day",
     summary: "Pack for a morning on the trail.",
@@ -147,7 +168,7 @@ export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment
   const title = escapeText(draft.title);
   const [accent, tint] = colors[draft.color];
   const lines = draft.entries.split("\n").filter((line) => line.trim());
-  const app = kind === "app";
+  const app = kind !== "website";
   const design = designOf(draft);
   const theme = design === "Studio" ? studioDesign : design === "Print" ? printDesign : null;
   const size = app ? "clamp(2rem,7vw,3.25rem)" : "clamp(2.65rem,9vw,5.5rem)";
@@ -187,12 +208,12 @@ progress{width:100%;display:block;margin:.75rem 0}
 form{margin:1.5rem 0 .75rem}
 .row{display:flex;gap:.6rem;margin-top:.4rem;flex-wrap:wrap}
 input[type=text]{min-width:0;flex:1 1 8rem;border:1px solid #70898b;border-radius:.5rem;font:inherit;min-height:44px;padding:.5rem}
-${landscape(app)}${theme ? theme(app, accent, tint) : ""}
+${landscape(app)}${theme ? theme(app, accent, tint) : ""}${kind === "directory" ? directoryStyle(design, accent, tint) : ""}
 </style>
 </head>
 <body><main id="top" tabindex="-1">
 <h1>${title}</h1>
 <p>${escapeText(draft.summary)}</p>
-${app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
+${kind === "directory" ? directory(lines) : app ? checklist(lines, adjustment?.formFirst ?? false) : information(lines)}
 </main></body></html>`;
 }

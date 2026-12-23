@@ -3,7 +3,7 @@ import { colors, designOf, examples, type Kind, type Starter } from "./starter";
 export const choices = {
   app: {
     label: "New app",
-    text: "Build an interactive checklist with progress tracking.",
+    text: "Build a checklist or a searchable directory.",
     icon: AppWindow,
   },
   website: {
@@ -22,6 +22,23 @@ export type Stop = "choose" | "plan" | "preview" | "review";
 export type Walk = { project: Project | null; stop: Stop };
 export const stops: Stop[] = ["choose", "plan", "preview", "review"];
 const storageKey = "focus.personal.walk.v1";
+const appKey = "focus.personal.app-kind.v1";
+export type AppKind = Exclude<Kind, "website">;
+export function loadAppKind(): AppKind {
+  try {
+    return sessionStorage.getItem(appKey) === "directory" ? "directory" : "app";
+  } catch {
+    return "app";
+  }
+}
+export function saveAppKind(kind: AppKind) {
+  try {
+    sessionStorage.setItem(appKey, kind);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function readWalk(): Walk {
   try {

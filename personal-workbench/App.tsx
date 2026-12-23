@@ -157,6 +157,10 @@ export function Workbench() {
     app: null,
     website: null,
   });
+  function changeStarter(kind: Kind, value: (typeof starters)[Kind]) {
+    setStarters((all) => ({ ...all, [kind]: value }));
+    setSelectedRepairs((all) => ({ ...all, [kind]: null }));
+  }
   const { project, stop } = walk;
   const kind = project === "app" || project === "website" ? project : null;
   const [savedPlan] = useState(readTrialPlan);
@@ -275,17 +279,16 @@ export function Workbench() {
             key={kind}
             kind={kind}
             draft={starters[kind]}
-            change={(value) => {
-              setStarters((all) => ({ ...all, [kind]: value }));
-              setSelectedRepairs((all) => ({ ...all, [kind]: null }));
-            }}
+            change={(value) => changeStarter(kind, value)}
             preview={() => go("preview")}
           />
         )}
         {kind && currentStop === "preview" && (
           <StarterPreview
+            key={kind}
             kind={kind}
             draft={starters[kind]}
+            change={(value) => changeStarter(kind, value)}
             selectedRepair={selectedRepairs[kind]}
             selectRepair={(html) => setSelectedRepairs((all) => ({ ...all, [kind]: html }))}
             go={go}

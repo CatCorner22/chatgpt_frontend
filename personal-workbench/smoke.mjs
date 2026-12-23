@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import JSZip from "jszip";
 import { chromium } from "playwright-core";
 import { checkDownloadedTask } from "./keyboard-smoke.mjs";
+import { checkDesigns } from "./design-smoke.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const url = pathToFileURL(
@@ -320,6 +321,7 @@ try {
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   await checkDownloadedTask(browser, root, url);
+  await checkDesigns(browser, url);
   console.log("Both starters passed local tasks, repair, restoration, and download checks.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {

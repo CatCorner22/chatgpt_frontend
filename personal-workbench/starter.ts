@@ -1,10 +1,19 @@
+import { printDesign } from "./print-design.ts";
+import { studioDesign } from "./studio-design.ts";
+
 export type Kind = "app" | "website";
+export const designs = ["Classic", "Studio", "Print"] as const;
+export type Design = (typeof designs)[number];
 export type Starter = {
   title: string;
   summary: string;
   entries: string;
   color: keyof typeof colors;
+  design?: Design;
 };
+export function designOf(draft: Starter): Design {
+  return designs.find((choice) => choice === draft.design) ?? "Classic";
+}
 export const colors = {
   Lagoon: ["#105d60", "#e5f4f1"],
   Plum: ["#663979", "#f4ecfa"],
@@ -139,6 +148,8 @@ export function buildStarter(kind: Kind, draft: Starter, adjustment?: Adjustment
   const [accent, tint] = colors[draft.color];
   const lines = draft.entries.split("\n").filter((line) => line.trim());
   const app = kind === "app";
+  const design = designOf(draft);
+  const theme = design === "Studio" ? studioDesign : design === "Print" ? printDesign : null;
   const size = app ? "clamp(2rem,7vw,3.25rem)" : "clamp(2.65rem,9vw,5.5rem)";
   // A single fluid scale avoids the previous one-pixel jump at 600px.
   const heading = adjustment?.compact ? "clamp(1.75rem,1.25rem + 2.5vw,2.75rem)" : size;
@@ -176,7 +187,7 @@ progress{width:100%;display:block;margin:.75rem 0}
 form{margin:1.5rem 0 .75rem}
 .row{display:flex;gap:.6rem;margin-top:.4rem;flex-wrap:wrap}
 input[type=text]{min-width:0;flex:1 1 8rem;border:1px solid #70898b;border-radius:.5rem;font:inherit;min-height:44px;padding:.5rem}
-${landscape(app)}
+${landscape(app)}${theme ? theme(app, accent, tint) : ""}
 </style>
 </head>
 <body><main id="top" tabindex="-1">

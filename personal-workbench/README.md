@@ -12,6 +12,17 @@ The Garden Path shows your current step. Select a step to go back or choose **Pr
 
 For new projects, try **Full width**, **Phone**, or **Landscape** before choosing **Download HTML**. Landscape holds the preview at 600 × 360. On a narrow screen you can scroll across that preview. Switching sizes keeps your place in the running example. The download saves the same HTML as the preview. Use **Revision review** to compare two versions of a task. The review notebook is shared across paths.
 
+## Compare designs
+
+Choose **Compare designs** in the preview of a new app or website. Classic keeps the earlier styling. Studio uses a dark background, bright controls, and a line pattern. Print uses serif headings and fine rules. All three use the same planned content, palette, and controls. Existing drafts without a saved design open in Classic.
+
+Each pair starts with the two original layouts, even if you selected a repair in the main preview. That keeps the form in the same position in both copies. On a narrow screen or in Landscape, use A and B to switch between them. Changing size keeps your work in each copy.
+
+1. For a checklist, add an item and check off that new item. For an information page, use **See details** and **Back to top**. Focus follows those two actions separately in each copy.
+2. Expand the screen results to compare the automatic checks at eight sizes. You can record which example made the next step clearer, felt easier, or had more character. A tie and an undecided answer are both valid. Focus never picks a winner from the counts.
+3. Choose **Save comparison** for a local text file before changing the pair or leaving. It includes the observations, screen results, and live task progress. Project text, test entries, and comparison code stay out of that report. The comparison only works on generated starters. It never opens an uploaded project in a frame.
+4. Keep your current design to retain the selected repair and main preview. Choosing the alternative resets the repair, returns to the normal preview, and runs fresh checks. The selected design stays with that draft in the tab when session storage is available. **Download HTML** always uses the main preview. It excludes the comparison observer and the temporary test entries.
+
 ## Automatic checks in Preview
 
 Focus tries each new starter in temporary sandboxed browser frames at eight sizes in CSS pixels. These cover 320 × 640, 599 × 640, 600 × 640, 600 × 360, 768 × 640, 844 × 390, 1024 × 600, and 1280 × 800. Focus tries to reject a blank checklist item, recover, add an item, and mark it complete. On a website it follows the details link, toggles a section if present, and goes back to the top. These checks use synthetic clicks. Try the visible preview with your keyboard, too.

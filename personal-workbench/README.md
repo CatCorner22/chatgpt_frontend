@@ -12,6 +12,14 @@ The Garden Path shows your current step. Select a step to go back or choose **Pr
 
 For new projects, preview at full width or phone width and choose **Download HTML**. This saves the same HTML as the preview. Use **Revision review** to compare two versions of a task. The review notebook is shared across paths.
 
+## Automatic checks in Preview
+
+Each new starter runs in disposable sandboxed browser frames at 320 × 640 and 1280 × 800 CSS pixels. Focus tries to reject a blank checklist item, recover, add an item, and mark it complete. On a website it follows the details link, toggles a section if present, and goes back to the top. These checks use synthetic clicks. Try the visible preview with your keyboard, too.
+
+Focus looks for sideways scrolling, a title taller than 35% of the screen, or an Add or See details button below the first screen. It can bring the input above the list and adjust the heading and introductory type without changing your words. A repair has to fix the layout issue, pass the task at both sizes, avoid sideways scrolling, and keep the first entry in reach if it moves down. These thresholds are design choices. They do not measure visual taste or certify accessibility.
+
+Open **What Focus tested** to compare measurements. **Preview repair** selects the repaired page for download. **Show original** restores the original. Switching versions restarts the preview. Focus remembers your selection between steps, checks it again when you return, and clears it on edits or reload. A timeout or unsuccessful check leaves the original available. Focus never runs uploaded project code in these checks.
+
 ## Try a change
 
 Open the included Field Notes example or select a matching React/Vite page and CSS module from your project. Confirm the roles, inspect the proposed change, and use the commands in the downloaded bundle to apply and undo it on an isolated copy.
@@ -21,15 +29,17 @@ Open the included Field Notes example or select a matching React/Vite page and C
 Enter a visitor task and the two widths you will use each time. Capture the starting page and repeat after editing. You can record all observations manually. To measure whole-document overflow and uncaught page-load errors automatically, download the capture script from the review, or use the tracked copy with a running local preview.
 
 ```sh
-node personal-workbench/capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID > focus-before.json
+node personal-workbench/capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1 > focus-baseline-1.json
 ```
 
-Copy the review ID and widths shown under **Measure a local preview**. The ID helps prevent mixing tasks. For reviews created in earlier versions, omit the ID. Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an installed Chromium executable. The collector expects a locally self-contained page. Verify the page and phase before importing the JSON. Test the actual task by keyboard, inspect the accessible names of its controls, and exercise an error and its recovery where applicable. These observations supply the remaining comparisons.
+Under **Measure a local preview**, select Baseline or Revision before copying the command. Use the latest capture script. Each new import must match the phase, attempt, widths, and review ID. The command uses a dash for legacy reviews without a task ID. Existing saved observations remain readable. Older capture files need a fresh run. These labels prevent accidental mix-ups. Verify that you opened the intended build and page.
+
+Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an installed Chromium executable. The collector expects a locally self-contained page. Capture first, then test the actual task by keyboard, inspect the accessible names of its controls, and exercise an error and its recovery where applicable. Replacing checks keeps notes and requires fresh manual observations for that phase.
 
 Record a failed attempt before trying a repair. Once the revision passes all selected checks, it can become the next baseline. The review and its history are saved in this browser profile. Download the JSON for a portable record. Uploaded source files and the selected PDF remain in tab memory.
 
 ## Source
 
-The guide indexes chapters, references, and appendices from *Frontend Everything*, tenth edition, December 20, 2026. Search its headings and topic vocabulary. Selecting your original PDF opens the cited pages locally. The checked-in index contains bibliographic metadata and topic terms. To regenerate it, install the Python package `pypdf` and run `python personal-workbench/index-guide.py /path/to/frontend-everything-tenth-edition.pdf`.
+The guide indexes chapters, references, and appendices from _Frontend Everything_, tenth edition, December 20, 2026. Search its headings and topic vocabulary. Selecting your original PDF opens the cited pages locally. The checked-in index contains bibliographic metadata and topic terms. To regenerate it, install the Python package `pypdf` and run `python personal-workbench/index-guide.py /path/to/frontend-everything-tenth-edition.pdf`.
 
 The revision workflow draws specifically on chapters 39j–39m, pages 582–599. The book reports several measures of preference and an eight-brief revision experiment. Focus records outcomes for the selected task and keeps untested checks visible. A passing review covers only the recorded conditions.

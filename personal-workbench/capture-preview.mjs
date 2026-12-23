@@ -1,10 +1,9 @@
 // From a project with playwright-core installed, run:
-// node capture-preview.mjs http://localhost:5173 375 1280
+// Copy the command for the current phase and attempt from Focus.
 // Set CHROMIUM_PATH to a local Chrome/Chromium executable when needed.
 import { chromium } from "playwright-core";
 
-const usage =
-  "Usage: node capture-preview.mjs http://localhost:5173 [phone-width] [desktop-width] [review-id]";
+const usage = "Usage: node capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1";
 const isLoopback = (url) =>
   ["http:", "https:"].includes(url.protocol) &&
   ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
@@ -82,8 +81,18 @@ async function capture(browser, target, width) {
 }
 
 async function main() {
-  const [input, phone, desktop, captureId, ...extra] = process.argv.slice(2);
+  const [input, phone, desktop, id, phase, attemptText, ...extra] = process.argv.slice(2);
   if (!input || extra.length) throw new Error(usage);
+  const captureId = id === "-" ? undefined : id;
+  const attempt = Number(attemptText);
+  if (
+    phase !== undefined &&
+    (!["baseline", "revision"].includes(phase) ||
+      !/^[1-9]\d*$/.test(attemptText ?? "") ||
+      !Number.isSafeInteger(attempt))
+  ) {
+    throw new Error("Copy the phase and attempt number from the current Focus command.");
+  }
   if (captureId !== undefined && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(captureId))
     throw new Error("Copy the review ID from the capture command in Focus.");
   const target = new URL(input);
@@ -108,8 +117,18 @@ async function main() {
       desktop: await capture(browser, target, widths.desktop),
     };
     process.stdout.write(
-      JSON.stringify({ format: "focus-preview-v1", captureId, widths, measurements }, null, 2) +
-        "\n",
+      JSON.stringify(
+        {
+          ...(phase
+            ? { format: "focus-preview-v2", phase, attempt }
+            : { format: "focus-preview-v1" }),
+          captureId,
+          widths,
+          measurements,
+        },
+        null,
+        2,
+      ) + "\n",
     );
   } finally {
     await browser.close();

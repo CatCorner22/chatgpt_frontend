@@ -13,7 +13,7 @@ import { downloadBlob } from "@/lib/download-blob";
 import EditionReview from "./EditionReview";
 import { Pathway, ProjectChoice, StarterEditor, StarterPreview } from "./Pathway";
 import { readWalk, saveWalk, loadStarter, type Stop, type Project } from "./walk";
-import { validStarter } from "./starter";
+import { validStarter, type Kind } from "./starter";
 import reverie from "../public/brand/reverie-map-guide.webp?inline";
 import "./style.css";
 import samplePage from "./FieldNotes.tsx?raw";
@@ -153,6 +153,10 @@ export function Workbench() {
     app: loadStarter("app"),
     website: loadStarter("website"),
   }));
+  const [selectedRepairs, setSelectedRepairs] = useState<Record<Kind, string | null>>({
+    app: null,
+    website: null,
+  });
   const { project, stop } = walk;
   const kind = project === "app" || project === "website" ? project : null;
   const [savedPlan] = useState(readTrialPlan);
@@ -271,12 +275,21 @@ export function Workbench() {
             key={kind}
             kind={kind}
             draft={starters[kind]}
-            change={(value) => setStarters({ ...starters, [kind]: value })}
+            change={(value) => {
+              setStarters((all) => ({ ...all, [kind]: value }));
+              setSelectedRepairs((all) => ({ ...all, [kind]: null }));
+            }}
             preview={() => go("preview")}
           />
         )}
         {kind && currentStop === "preview" && (
-          <StarterPreview kind={kind} draft={starters[kind]} go={go} />
+          <StarterPreview
+            kind={kind}
+            draft={starters[kind]}
+            selectedRepair={selectedRepairs[kind]}
+            selectRepair={(html) => setSelectedRepairs((all) => ({ ...all, [kind]: html }))}
+            go={go}
+          />
         )}
         <div hidden={project !== "edit" || (currentStop !== "plan" && currentStop !== "preview")}>
           <div className="layout">

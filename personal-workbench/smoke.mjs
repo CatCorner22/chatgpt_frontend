@@ -46,6 +46,13 @@ try {
     await button("Preview " + kind).click();
     await step("Preview");
     await page.reload();
+    await page.getByRole("complementary", { name: "Automatic checks" }).waitFor();
+    assert.equal(await page.locator("iframe").count(), 1, "Test frames should be gone");
+    assert.equal(await page.locator(".starter-check li").count(), 2);
+    assert.equal(
+      await page.locator(".starter-check li").filter({ hasText: "Task passed" }).count(),
+      2,
+    );
     await button("Phone").click();
     const preview = page.frameLocator("iframe");
     await preview.getByRole("heading", { name: title }).waitFor();
@@ -71,11 +78,69 @@ try {
         await target.getByRole("checkbox", { name: "Bring a hat" }).check();
         await target.getByText("1 of 4 complete").waitFor();
       } else {
-        await target.getByText("See details", { exact: false }).click();
-        await target.getByText("Where to start").press("Enter");
+        await target.getByText("See details", { exact: false }).press("Enter");
+        assert.ok(await target.locator("#details").evaluate((el) => el === document.activeElement));
+        const summary = target.getByText("Where to start");
+        assert.equal(await summary.evaluate((el) => getComputedStyle(el).display), "list-item");
+        await summary.press("Enter");
         await target.getByText(/Find our guide/).waitFor();
       }
       assert.ok(await target.locator("html").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    }
+    await button("Edit plan").click();
+    const longTitle =
+      "Community gathering for neighbors interested in local conservation and stewardship";
+    await page.getByLabel(kind === "app" ? "App name" : "Website name").fill(longTitle);
+    if (kind === "app")
+      await page
+        .getByLabel(/Checklist items/)
+        .fill(Array.from({ length: 12 }, (_, i) => "Task " + (i + 1)).join("\n"));
+    await button("Preview " + kind).press("Enter");
+    await button("Preview repair").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.tagName), "H1");
+    const original = await page.locator("iframe").getAttribute("srcdoc");
+    await button("Preview repair").press("Enter");
+    const repaired = await page.locator("iframe").getAttribute("srcdoc");
+    assert.notEqual(original, repaired);
+    assert.ok(!repaired.includes("postMessage"));
+    await button("Show original").press("Enter");
+    assert.equal(await page.locator("iframe").getAttribute("srcdoc"), original);
+    await button("Preview repair").click();
+    await button("Continue to review").click();
+    await button("Back to preview").click();
+    await button("Show original").waitFor();
+    assert.equal(await page.locator("iframe").getAttribute("srcdoc"), repaired);
+    const next = page.waitForEvent("download");
+    await button("Download HTML").click();
+    const revision = await next;
+    const revisedFile = join(scratch, "revised-" + kind + ".html");
+    await revision.saveAs(revisedFile);
+    assert.equal(await readFile(revisedFile, "utf8"), repaired);
+    await opened.setViewportSize({ width: 320, height: 640 });
+    await opened.goto(pathToFileURL(revisedFile).href);
+    await opened.getByRole("heading", { name: longTitle }).waitFor();
+    const action = kind === "app" ? "form button" : "a[href='#details']";
+    assert.ok(
+      await opened
+        .locator(action)
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
+    if (kind === "app") {
+      assert.equal(await opened.getByRole("checkbox").count(), 12);
+      const input = opened.getByLabel("New item");
+      await input.fill("   ");
+      await input.press("Enter");
+      assert.equal(await opened.getByRole("checkbox").count(), 12);
+      await input.fill("Take pictures");
+      await input.press("Enter");
+      await opened.getByRole("checkbox", { name: "Take pictures" }).press("Space");
+      await opened.getByText("1 of 13 complete").waitFor();
+    } else {
+      await opened.locator(action).press("Enter");
+      await opened.getByText("Where to start").press("Enter");
+      await opened.getByText(/Find our guide/).waitFor();
+      await opened.locator("a[href='#top']").press("Enter");
+      assert.equal(await opened.evaluate(() => document.activeElement.id), "top");
     }
     await opened.close();
     await button("Continue to review").click();
@@ -102,6 +167,50 @@ try {
   await page.getByLabel("Task to repeat").fill("Join the local Field Notes list");
   await page.getByRole("button", { name: "Start review" }).click();
   await page.getByRole("heading", { name: "Join the local Field Notes list" }).waitFor();
+  await button("Start a different task").press("Enter");
+  assert.ok(
+    await page.getByLabel("Task to repeat").evaluate((el) => el === document.activeElement),
+  );
+  await button("Keep current review").press("Enter");
+  assert.ok(await button("Start a different task").evaluate((el) => el === document.activeElement));
+  await button("First untested check").click();
+  const manual = page.getByLabel("Phone Keyboard completion Baseline");
+  assert.ok(await manual.evaluate((el) => el === document.activeElement));
+  await manual.selectOption("pass");
+  await page.getByText("Measure a local preview", { exact: true }).click();
+  const captureId = (await page.locator(".capture-tools pre").innerText()).match(
+    /375 1280 ([0-9a-f-]{36}) baseline 1 /,
+  )?.[1];
+  assert.ok(captureId);
+  const reading = (width) => ({ viewportWidth: width, scrollWidth: width, pageErrorCount: 0 });
+  const file = {
+    name: "example.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: "focus-preview-v2",
+        captureId,
+        phase: "baseline",
+        attempt: 1,
+        widths: { phone: 375, desktop: 1280 },
+        measurements: { phone: reading(375), desktop: reading(1280) },
+      }),
+    ),
+  };
+  const capture = page.getByLabel("Import capture JSON");
+  await capture.setInputFiles(file);
+  await button("Keep current checks").click();
+  assert.equal(await manual.inputValue(), "pass");
+  await capture.setInputFiles(file);
+  await button("Replace checks").click();
+  assert.equal(await manual.inputValue(), "untested");
+  await page.getByLabel("Apply capture to").selectOption("revision");
+  await capture.setInputFiles(file);
+  await page.getByText(/another phase or attempt/).waitFor();
+  assert.equal(
+    await page.getByLabel("Phone Horizontal overflow Revision").inputValue(),
+    "untested",
+  );
   await button("Back to source and proposal").click();
 
   async function download(button) {
@@ -162,6 +271,7 @@ try {
   }
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
+  console.log("Both starters passed local tasks, repair, restoration, and download checks.");
   console.log("The offline file produced a proposal and restored both example sources.");
 } finally {
   await browser.close();

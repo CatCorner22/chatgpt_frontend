@@ -26,28 +26,41 @@ function validBaseline(origin: BaselineOrigin, limit: number) {
         validOrigin(origin.editedBaselineFrom, limit)))
   );
 }
+function canPromote(review: Review) {
+  const result = assess(review);
+  return result.failing === 0 && result.incomplete === 0;
+}
 // An older workbench allowed edits after promotion. Preserve those observations
 // while separating the edited baseline from its original recorded revision.
 function restoreOrigin<T extends BaselineOrigin & { review: Review }>(
   entry: T,
   history: Attempt[],
 ): T {
+  const origin = entry.baselineFrom ?? entry.editedBaselineFrom;
+  if (origin === undefined) return entry;
+  const source = history[origin - 1]!.review;
+  if (
+    source.captureId !== entry.review.captureId ||
+    source.task !== entry.review.task ||
+    source.includeRecovery !== entry.review.includeRecovery ||
+    viewports.some((v) => source.widths[v] !== entry.review.widths[v]) ||
+    !canPromote(source)
+  ) {
+    // The recovery screen keeps the original saved record available for download.
+    throw new Error("The saved review's baseline does not match a completed passing attempt.");
+  }
   if (entry.baselineFrom === null) return entry;
-  const source = history[entry.baselineFrom - 1]!.review;
-  const matches =
-    source.captureId === entry.review.captureId &&
-    source.task === entry.review.task &&
-    viewports.every((v) => {
-      const a = source.observations[v].revision,
-        b = entry.review.observations[v].baseline;
-      return (
-        a.notes === b.notes &&
-        a.measured?.scrollWidth === b.measured?.scrollWidth &&
-        a.measured?.viewportWidth === b.measured?.viewportWidth &&
-        a.measured?.pageErrorCount === b.measured?.pageErrorCount &&
-        checkIds.every((id) => a.results[id] === b.results[id])
-      );
-    });
+  const matches = viewports.every((v) => {
+    const a = source.observations[v].revision,
+      b = entry.review.observations[v].baseline;
+    return (
+      a.notes === b.notes &&
+      a.measured?.scrollWidth === b.measured?.scrollWidth &&
+      a.measured?.viewportWidth === b.measured?.viewportWidth &&
+      a.measured?.pageErrorCount === b.measured?.pageErrorCount &&
+      checkIds.every((id) => a.results[id] === b.results[id])
+    );
+  });
   return matches ? entry : { ...entry, baselineFrom: null, editedBaselineFrom: entry.baselineFrom };
 }
 export function restoreSession(text: string): Session {
@@ -81,8 +94,7 @@ export function hasRevision(review: Review) {
 export function archiveAttempt(session: Session, promote: boolean, now: string): Session {
   const { review } = session;
   if (!hasRevision(review)) return session;
-  const result = assess(review);
-  if (promote && (result.failing || result.incomplete)) return session;
+  if (promote && !canPromote(review)) return session;
   const next = newReview(
     review.task,
     review.widths.phone,

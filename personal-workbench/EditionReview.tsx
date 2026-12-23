@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import EditionGuide from "./EditionGuide";
 import captureScript from "./capture-preview.mjs?raw";
 import {
@@ -66,8 +66,10 @@ function exportedOverrides(review: Review) {
 }
 function ReviewForm({
   start,
+  focusTask,
 }: {
   start: (task: string, phone: number, desktop: number, recovery: boolean) => void;
+  focusTask: boolean;
 }) {
   const [error, setError] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -90,6 +92,7 @@ function ReviewForm({
         Task to repeat
         <input
           required
+          autoFocus={focusTask}
           name="task"
           maxLength={240}
           placeholder="Submit the form, correct an error, and see confirmation"
@@ -128,16 +131,49 @@ export default function EditionReview() {
   const [storageNotice, setStorageNotice] = useState("");
   const [replace, setReplace] = useState(false);
   const [capturePhase, setCapturePhase] = useState<Phase>("baseline");
+  const [pending, setPending] = useState<{ session: Session; phase: Phase; review: Review } | null>(
+    null,
+  );
+  const [captureNotice, setCaptureNotice] = useState("");
+  const replaceTrigger = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  useLayoutEffect(() => {
+    if (!replace && cancelled.current) {
+      cancelled.current = false;
+      replaceTrigger.current?.focus();
+    }
+  }, [replace]);
   const stored = useRef(initial.raw);
   const active = useRef(session);
   const readJob = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const controls = useRef(new Map<string, HTMLSelectElement>());
   const review = session?.review;
   const result = review ? assess(review) : null;
+  const items = review
+    ? viewports.flatMap((v) =>
+        includedChecks(review).flatMap((id) =>
+          phases.map((phase) => ({
+            key: [v, id, phase].join("-"),
+            phase,
+            value: review.observations[v][phase].results[id],
+          })),
+        ),
+      )
+    : [];
+  const outstanding = items.filter((item) => item.value === "untested");
+  const failed = items.find((item) => item.phase === "revision" && item.value === "fail");
+  function jumpTo(key: string) {
+    const field = controls.current.get(key);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
+  }
   const baselineLocked = session?.baselineFrom != null;
   const importPhase = baselineLocked ? "revision" : capturePhase;
   const unreadable = initial.raw !== null && initial.session === null && !session;
   function save(next: Session) {
+    setPending(null);
+    setCaptureNotice("");
     active.current = next;
     setSession(next);
     try {
@@ -177,6 +213,8 @@ export default function EditionReview() {
   async function importCapture(file: File | undefined, phase: Phase) {
     const job = ++readJob.current;
     if (!session || !file || (phase === "baseline" && baselineLocked)) return;
+    setPending(null);
+    setCaptureNotice("");
     try {
       if (file.size > 64 * 1024) throw new Error("Choose a Focus capture smaller than 64 KB.");
       // Windows PowerShell can redirect the collector's output as UTF-16.
@@ -190,15 +228,23 @@ export default function EditionReview() {
       const samples = readCapture(
         JSON.parse(new TextDecoder(encoding).decode(bytes)),
         session.review,
+        { phase, attempt: session.history.length + 1 },
       );
       if (job !== readJob.current) return;
       if (active.current !== session)
         throw new Error("The review changed while the file was being read. Select it again.");
-      save({ ...session, review: applyCapture(session.review, phase, samples) });
-      setNotice("Imported " + phase + " overflow and runtime measurements at both widths.");
+      const next = applyCapture(session.review, phase, samples, true);
+      const hasEvidence = viewports.some((v) => {
+        const snapshot = session.review.observations[v][phase];
+        return (
+          snapshot.measured || Object.values(snapshot.results).some((value) => value !== "untested")
+        );
+      });
+      if (hasEvidence) setPending({ session, phase, review: next });
+      else acceptCapture(session, phase, next);
     } catch (error) {
       if (job === readJob.current)
-        setNotice(
+        setCaptureNotice(
           error instanceof SyntaxError
             ? "The file contains invalid JSON."
             : error instanceof Error
@@ -206,6 +252,15 @@ export default function EditionReview() {
               : "Could not read the capture.",
         );
     }
+  }
+  function acceptCapture(current: Session, phase: Phase, next: Review) {
+    if (active.current !== current || phase !== importPhase) return;
+    save({ ...current, review: next });
+    setCaptureNotice(
+      "Imported " +
+        phase +
+        " overflow and runtime measurements at both widths. Check the remaining tasks on this version.",
+    );
   }
   function archive(promote: boolean) {
     if (!session) return;
@@ -242,7 +297,7 @@ export default function EditionReview() {
               Download saved text
             </button>
             {!replace && (
-              <button type="button" onClick={() => setReplace(true)}>
+              <button type="button" ref={replaceTrigger} onClick={() => setReplace(true)}>
                 Replace unreadable review
               </button>
             )}
@@ -257,6 +312,7 @@ export default function EditionReview() {
               </p>
             )}
             <ReviewForm
+              focusTask={replace}
               start={(task, phone, desktop, recovery) => {
                 save(
                   sessionFor({
@@ -271,7 +327,13 @@ export default function EditionReview() {
               }}
             />
             {replace && (
-              <button type="button" onClick={() => setReplace(false)}>
+              <button
+                type="button"
+                onClick={() => {
+                  cancelled.current = true;
+                  setReplace(false);
+                }}
+              >
                 {unreadable ? "Keep saved text" : "Keep current review"}
               </button>
             )}
@@ -290,11 +352,35 @@ export default function EditionReview() {
                     : "Original baseline"}
               </p>
               <strong role="status">{result.verdict}</strong>
+              <div className="review-progress">
+                <progress
+                  aria-label="Observations recorded"
+                  value={items.length - outstanding.length}
+                  max={items.length}
+                />
+                <span>
+                  {items.length - outstanding.length} of {items.length} observations recorded
+                </span>
+              </div>
               <p>
                 {result.regressed} newly failing · {result.failing} failing in revision ·{" "}
                 {result.improved} improved · {result.incomplete} of {result.pairs} comparisons
                 incomplete
               </p>
+              {!!(outstanding.length || failed) && (
+                <div className="review-actions">
+                  {outstanding[0] && (
+                    <button type="button" onClick={() => jumpTo(outstanding[0]!.key)}>
+                      First untested check
+                    </button>
+                  )}
+                  {failed && (
+                    <button type="button" onClick={() => jumpTo(failed.key)}>
+                      First revision failure
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <details className="capture-tools">
               <summary>Measure a local preview</summary>
@@ -308,27 +394,14 @@ export default function EditionReview() {
               >
                 Download capture script
               </button>
-              <p>
-                Place the script in an empty folder and run these commands there with Node.js.
-                Replace the address with your running local preview.
-                {review.captureId
-                  ? " Keep the review ID in the command for both captures. Check that both addresses open the same page."
-                  : " This earlier review uses unlinked captures. Check the task and page before importing."}
-              </p>
-              <pre>
-                {"npm install --no-save --package-lock=false playwright-core@1.65.1\nnpx playwright-core install chromium\nnode capture-preview.mjs http://localhost:5173 " +
-                  review.widths.phone +
-                  " " +
-                  review.widths.desktop +
-                  (review.captureId ? " " + review.captureId : "") +
-                  " > focus-capture.json"}
-              </pre>
               <label>
                 Apply capture to
                 <select
                   value={importPhase}
                   onChange={(e) => {
                     readJob.current++;
+                    setPending(null);
+                    setCaptureNotice("");
                     setCapturePhase(e.target.value as Phase);
                   }}
                 >
@@ -338,6 +411,30 @@ export default function EditionReview() {
                   <option value="revision">Revision</option>
                 </select>
               </label>
+              <p>
+                Place the latest script in an empty folder. Choose a phase above and run these
+                commands there with Node.js. Use your local preview address for the same page each
+                time.
+                {!review.captureId &&
+                  " This older review has no task ID. Verify the task before importing."}
+              </p>
+              <pre>
+                {"npm install --no-save --package-lock=false playwright-core@1.65.1\nnpx playwright-core install chromium\nnode capture-preview.mjs http://localhost:5173 " +
+                  review.widths.phone +
+                  " " +
+                  review.widths.desktop +
+                  " " +
+                  (review.captureId ?? "-") +
+                  " " +
+                  importPhase +
+                  " " +
+                  (session.history.length + 1) +
+                  " > focus-" +
+                  importPhase +
+                  "-" +
+                  (session.history.length + 1) +
+                  ".json"}
+              </pre>
               <label>
                 Import capture JSON
                 <input
@@ -350,6 +447,26 @@ export default function EditionReview() {
                   }}
                 />
               </label>
+              {pending && (
+                <div className="review-summary">
+                  <p>
+                    Replace the {pending.phase} checks at both widths? Focus keeps your notes.
+                    You’ll need to repeat the manual checks on this version.
+                  </p>
+                  <div className="review-actions">
+                    <button
+                      type="button"
+                      onClick={() => acceptCapture(pending.session, pending.phase, pending.review)}
+                    >
+                      Replace checks
+                    </button>
+                    <button type="button" onClick={() => setPending(null)}>
+                      Keep current checks
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div role="status">{captureNotice}</div>
             </details>
             {viewports.map((v) => (
               <fieldset className="review-device" key={v}>
@@ -373,6 +490,12 @@ export default function EditionReview() {
                           <span className="review-mobile-label">{title(phase)}</span>
                           <select
                             aria-label={[title(v), checks[id][0], title(phase)].join(" ")}
+                            ref={(node) => {
+                              const key = [v, id, phase].join("-");
+                              if (node) controls.current.set(key, node);
+                              else controls.current.delete(key);
+                            }}
+                            data-result={review.observations[v][phase].results[id]}
                             value={review.observations[v][phase].results[id]}
                             disabled={phase === "baseline" && baselineLocked}
                             onChange={(e) => setObservation(v, phase, id, e.target.value)}
@@ -479,7 +602,7 @@ export default function EditionReview() {
               </details>
             )}
             {!replace && (
-              <button type="button" onClick={() => setReplace(true)}>
+              <button type="button" ref={replaceTrigger} onClick={() => setReplace(true)}>
                 Start a different task
               </button>
             )}

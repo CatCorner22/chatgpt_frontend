@@ -1,12 +1,17 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import EditionGuide from "./EditionGuide";
-import captureScript from "./capture-preview.mjs?raw";
+import captureSource from "./capture-preview.mjs?raw";
+import keyboardSource from "./keyboard-task.mjs?raw";
+import { KeyboardTaskFields, KeyboardTaskResults } from "./KeyboardTask";
 import {
   applyCapture,
   assess,
   captureOverrides,
   checks,
   includedChecks,
+  journeyObservation,
+  validKeyboardTask,
+  type KeyboardTask,
   newReview,
   phases,
   readCapture,
@@ -29,6 +34,11 @@ import {
 import "./edition.css";
 
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// Keep the CLI modular in the repo and the download self-contained.
+const captureScript = captureSource.replace(
+  'import { checkKeyboardTask } from "./keyboard-task.mjs";',
+  () => keyboardSource,
+);
 function download(name: string, body: string, type: string) {
   const url = URL.createObjectURL(new Blob([body], { type }));
   const link = document.createElement("a");
@@ -68,7 +78,13 @@ function ReviewForm({
   start,
   focusTask,
 }: {
-  start: (task: string, phone: number, desktop: number, recovery: boolean) => void;
+  start: (
+    task: string,
+    phone: number,
+    desktop: number,
+    recovery: boolean,
+    keyboardTask?: KeyboardTask,
+  ) => void;
   focusTask: boolean;
 }) {
   const [error, setError] = useState("");
@@ -84,7 +100,18 @@ function ReviewForm({
       );
       return;
     }
-    start(task, phone, desktop, fields.has("recovery"));
+    const keyboardTask = fields.has("tryKeyboard")
+      ? {
+          role: fields.get("controlRole"),
+          name: String(fields.get("controlName") ?? "").trim(),
+          outcome: String(fields.get("controlOutcome") ?? "").trim(),
+        }
+      : undefined;
+    if (keyboardTask && !validKeyboardTask(keyboardTask)) {
+      setError("Enter the control name and expected result.");
+      return;
+    }
+    start(task, phone, desktop, fields.has("recovery"), keyboardTask);
   }
   return (
     <form onSubmit={submit} className="review-start">
@@ -117,6 +144,7 @@ function ReviewForm({
         <input type="checkbox" name="recovery" defaultChecked /> Include error recovery for this
         task
       </label>
+      <KeyboardTaskFields />
       {error && <p role="alert">{error}</p>}
       <button className="review-primary" type="submit">
         Start review
@@ -148,6 +176,8 @@ export default function EditionReview() {
   const readJob = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const controls = useRef(new Map<string, HTMLSelectElement>());
+  const captureTools = useRef<HTMLDetailsElement>(null);
+  const phaseControl = useRef<HTMLSelectElement>(null);
   const review = session?.review;
   const result = review ? assess(review) : null;
   const items = review
@@ -161,10 +191,26 @@ export default function EditionReview() {
         ),
       )
     : [];
+  if (review?.keyboardTask) {
+    for (const v of viewports)
+      for (const phase of phases)
+        items.push({
+          key: "journey-" + phase,
+          phase,
+          value: journeyObservation(review, v, phase),
+        });
+  }
   const outstanding = items.filter((item) => item.value === "untested");
   const failed = items.find((item) => item.phase === "revision" && item.value === "fail");
   function jumpTo(key: string) {
-    const field = controls.current.get(key);
+    if (key.startsWith("journey-") && captureTools.current) {
+      captureTools.current.open = true;
+      readJob.current++;
+      setPending(null);
+      setCaptureNotice("");
+      setCapturePhase(key === "journey-baseline" ? "baseline" : "revision");
+    }
+    const field = key.startsWith("journey-") ? phaseControl.current : controls.current.get(key);
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "center" });
   }
@@ -313,11 +359,12 @@ export default function EditionReview() {
             )}
             <ReviewForm
               focusTask={replace}
-              start={(task, phone, desktop, recovery) => {
+              start={(task, phone, desktop, recovery, keyboardTask) => {
                 save(
                   sessionFor({
                     ...newReview(task, phone, desktop, recovery),
                     captureId: crypto.randomUUID(),
+                    ...(keyboardTask && { keyboardTask }),
                   }),
                 );
                 setReplace(false);
@@ -382,7 +429,8 @@ export default function EditionReview() {
                 </div>
               )}
             </div>
-            <details className="capture-tools">
+            <KeyboardTaskResults review={review} />
+            <details className="capture-tools" ref={captureTools}>
               <summary>Measure a local preview</summary>
               <p>
                 Capture document overflow and uncaught errors during page load in Chromium. Test the
@@ -394,9 +442,39 @@ export default function EditionReview() {
               >
                 Download capture script
               </button>
+              {review.keyboardTask && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      download(
+                        "focus-task.json",
+                        JSON.stringify(
+                          {
+                            format: "focus-keyboard-task-v1",
+                            captureId: review.captureId,
+                            keyboardTask: review.keyboardTask,
+                          },
+                          null,
+                          2,
+                        ),
+                        "application/json",
+                      )
+                    }
+                  >
+                    Download keyboard task
+                  </button>
+                  <p>
+                    Keep both files in the same folder. The command tries up to 40 Tab presses, then
+                    uses Enter or Space on the selected control. Use a disposable local copy with
+                    test data. A custom click handler can still change that copy.
+                  </p>
+                </>
+              )}
               <label>
                 Apply capture to
                 <select
+                  ref={phaseControl}
                   value={importPhase}
                   onChange={(e) => {
                     readJob.current++;
@@ -429,6 +507,7 @@ export default function EditionReview() {
                   importPhase +
                   " " +
                   (session.history.length + 1) +
+                  (review.keyboardTask ? " --try-keyboard" : "") +
                   " > focus-" +
                   importPhase +
                   "-" +

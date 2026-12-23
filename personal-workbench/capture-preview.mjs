@@ -2,8 +2,11 @@
 // Copy the command for the current phase and attempt from Focus.
 // Set CHROMIUM_PATH to a local Chrome/Chromium executable when needed.
 import { chromium } from "playwright-core";
+import { readFile } from "node:fs/promises";
+import { checkKeyboardTask } from "./keyboard-task.mjs";
 
-const usage = "Usage: node capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1";
+const usage =
+  "Usage: node capture-preview.mjs http://localhost:5173 375 1280 REVIEW_ID baseline 1 [--try-keyboard]";
 const isLoopback = (url) =>
   ["http:", "https:"].includes(url.protocol) &&
   ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
@@ -19,25 +22,75 @@ function readWidth(raw, fallback) {
   return width;
 }
 
-async function capture(browser, target, width) {
+async function loadTask(captureId) {
+  const file = JSON.parse(await readFile("focus-task.json", "utf8"));
+  const task = file?.keyboardTask;
+  if (
+    !captureId ||
+    file?.format !== "focus-keyboard-task-v1" ||
+    file.captureId !== captureId ||
+    !["button", "checkbox", "link"].includes(task?.role) ||
+    typeof task.name !== "string" ||
+    !task.name.trim() ||
+    task.name.length > 100 ||
+    typeof task.outcome !== "string" ||
+    task.outcome.length > 160 ||
+    (task.role === "checkbox" ? task.outcome !== "" : !task.outcome.trim())
+  ) {
+    throw new Error("Use the keyboard task file downloaded for this review.");
+  }
+  return { role: task.role, name: task.name, outcome: task.outcome };
+}
+
+async function capture(browser, target, width, keyboardTask) {
   const context = await browser.newContext({
     viewport: { width, height: 860 },
     serviceWorkers: "block",
+    acceptDownloads: false,
   });
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(3000);
+    let blockedAction = false;
+    if (keyboardTask) {
+      context.on("page", (popup) => {
+        blockedAction = true;
+        void popup.close().catch(() => {});
+      });
+      page.on("download", () => {
+        blockedAction = true;
+      });
+      page.on("dialog", (dialog) => {
+        blockedAction = true;
+        void dialog.dismiss().catch(() => {});
+      });
+    }
     let pageErrorCount = 0;
     let externalRequest = false;
     const allowedResource = (url) =>
       isLoopback(url) || ["data:", "blob:", "about:"].includes(url.protocol);
     page.on("pageerror", () => pageErrorCount++);
     await context.route("**/*", (route) => {
+      if (keyboardTask) {
+        const url = new URL(route.request().url());
+        if (
+          !["GET", "HEAD"].includes(route.request().method()) ||
+          (["http:", "https:"].includes(url.protocol) && url.origin !== target.origin)
+        ) {
+          blockedAction = true;
+          return route.abort();
+        }
+      }
       if (allowedResource(new URL(route.request().url()))) return route.continue();
       externalRequest = true;
       return route.abort();
     });
     // Block external sockets as well as fetches, without closing local dev-server sockets.
     await context.routeWebSocket("**/*", (socket) => {
+      if (keyboardTask) {
+        socket.close();
+        return;
+      }
       const destination = new URL(socket.url());
       if (
         ["ws:", "wss:"].includes(destination.protocol) &&
@@ -70,19 +123,27 @@ async function capture(browser, target, width) {
         clearTimeout(timer);
       }
     });
+    let journey;
+    if (keyboardTask) {
+      journey = await checkKeyboardTask(page, keyboardTask);
+      if (blockedAction || new URL(page.url()).origin !== target.origin) {
+        journey = { status: "inconclusive", reason: "unsafe" };
+      }
+    }
     if (externalRequest)
       throw new Error("This preview requested an external resource. Use a fully local preview.");
     if (!dimensions.viewportWidth || !dimensions.scrollWidth)
       throw new Error("The initial layout could not be measured.");
-    return { ...dimensions, pageErrorCount };
+    return { ...dimensions, pageErrorCount, ...(journey && { journey }) };
   } finally {
     await context.close();
   }
 }
 
 async function main() {
-  const [input, phone, desktop, id, phase, attemptText, ...extra] = process.argv.slice(2);
-  if (!input || extra.length) throw new Error(usage);
+  const [input, phone, desktop, id, phase, attemptText, flag, ...extra] = process.argv.slice(2);
+  if (!input || extra.length || (flag !== undefined && flag !== "--try-keyboard"))
+    throw new Error(usage);
   const captureId = id === "-" ? undefined : id;
   const attempt = Number(attemptText);
   if (
@@ -105,6 +166,7 @@ async function main() {
   const widths = { phone: readWidth(phone, 375), desktop: readWidth(desktop, 1280) };
   if (widths.phone >= widths.desktop)
     throw new Error("The phone width must be smaller than the desktop width.");
+  const keyboardTask = flag ? await loadTask(captureId) : undefined;
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -113,8 +175,8 @@ async function main() {
   });
   try {
     const measurements = {
-      phone: await capture(browser, target, widths.phone),
-      desktop: await capture(browser, target, widths.desktop),
+      phone: await capture(browser, target, widths.phone, keyboardTask),
+      desktop: await capture(browser, target, widths.desktop, keyboardTask),
     };
     process.stdout.write(
       JSON.stringify(
@@ -123,6 +185,7 @@ async function main() {
             ? { format: "focus-preview-v2", phase, attempt }
             : { format: "focus-preview-v1" }),
           captureId,
+          keyboardTask,
           widths,
           measurements,
         },

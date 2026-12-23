@@ -1,0 +1,57 @@
+.keyboard-task-fields fieldset {
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+  padding: 0.6rem 1rem 0.8rem;
+  border: 1px solid #cadadd;
+  border-radius: 0.5rem;
+}
+.keyboard-task-fields legend,
+.keyboard-task-device h4 {
+  color: #164851;
+  font-weight: 650;
+}
+.keyboard-task-fields fieldset p,
+.keyboard-task-results > p {
+  margin: 0.35rem 0 0.65rem;
+}
+.keyboard-task-results {
+  margin-block: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.keyboard-task-devices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.7rem;
+}
+.keyboard-task-device {
+  min-width: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #cadadd;
+  border-radius: 0.5rem;
+}
+.keyboard-task-device h4,
+.keyboard-task-device dl,
+.keyboard-task-device dd {
+  margin: 0;
+}
+.keyboard-task-device dl > div {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #cadadd;
+}
+.keyboard-task-device dd span {
+  display: block;
+}
+.keyboard-task-device dd span,
+.keyboard-task-note {
+  font-size: 0.9rem;
+}
+.keyboard-task-device [data-status="passed"] {
+  color: #165545;
+}
+.keyboard-task-device [data-status="failed"] {
+  color: #882a48;
+}
